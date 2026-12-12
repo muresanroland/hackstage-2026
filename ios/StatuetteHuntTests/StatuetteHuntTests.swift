@@ -1,6 +1,7 @@
 import XCTest
 @testable import StatuetteHunt
 
+@MainActor
 final class StatuetteHuntTests: XCTestCase {
     func testNicknameIsTrimmedAndHasOneToSixteenCharacters() {
         let sixteen = String(repeating: "a", count: 16)
@@ -23,16 +24,79 @@ final class StatuetteHuntTests: XCTestCase {
     }
 
     func testFailedSignInMeansRetry() async {
-        var store = AttendeeStore.sample(onboarded: true)
+        let store = AttendeeStore.sample(onboarded: true)
         store.signIn = { throw URLError(.notConnectedToInternet) }
         let launch = await store.launch()
         XCTAssertEqual(launch, .failed)
     }
 
     func testFailedReadOfTheAttendeeDocumentMeansRetry() async {
-        var store = AttendeeStore.sample(onboarded: true)
+        let store = AttendeeStore.sample(onboarded: true)
         store.isOnboarded = { _ in throw URLError(.notConnectedToInternet) }
         let launch = await store.launch()
         XCTAssertEqual(launch, .failed)
+    }
+
+    /// Every file in contract/samples/ (a folder reference in the test target) decodes into its model.
+    func testEveryContractSampleDecodes() throws {
+        let folder = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "samples", withExtension: nil))
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        XCTAssertFalse(files.isEmpty)
+        for file in files {
+            let data = try Data(contentsOf: file)
+            let name = file.lastPathComponent
+            if name.hasPrefix("error-") {
+                _ = try routeDecoder.decode(ErrorAnswer.self, from: data)
+            } else if name.hasPrefix("scan-") {
+                _ = try routeDecoder.decode(ScanAnswer.self, from: data)
+            } else if name.hasPrefix("verify-share") {
+                _ = try routeDecoder.decode(VerifyShareAnswer.self, from: data)
+            } else {
+                XCTFail("No model for \(name)")
+            }
+        }
+    }
+
+    func testScanAnswerHoldsTheContractValues() throws {
+        let answer: ScanAnswer = try routeAnswer(sample("scan-offered-gold"), status: 200)
+        XCTAssertEqual(answer.offered, .gold)
+        XCTAssertEqual(answer.statuette.next?.kind, .videoShare)
+        XCTAssertEqual(answer.statuette.next?.video, "coca-cola-nibiru")
+        XCTAssertEqual(answer.statuette.position, Position(x: 31, y: 65))
+        XCTAssertNil(answer.statuette.completed[0].video)
+        XCTAssertEqual(answer.statuette.completed[0].at, Date(timeIntervalSince1970: 1_797_084_300))
+    }
+
+    func testRouteErrorsAreTyped() throws {
+        XCTAssertThrowsError(try routeAnswer(sample("error-unknown-statuette"), status: 404) as ScanAnswer) {
+            XCTAssertEqual($0 as? RouteError, .unknownStatuette)
+        }
+        XCTAssertThrowsError(try routeAnswer(sample("error-not-onboarded"), status: 409) as ScanAnswer) {
+            XCTAssertEqual($0 as? RouteError, .notOnboarded)
+        }
+        XCTAssertThrowsError(try routeAnswer(sample("error-nothing-to-complete"), status: 409) as VerifyShareAnswer) {
+            XCTAssertEqual($0 as? RouteError, .nothingToComplete)
+        }
+        XCTAssertThrowsError(try routeAnswer(Data("<html>".utf8), status: 502) as ScanAnswer) {
+            XCTAssertEqual(($0 as? URLError)?.code, .badServerResponse)
+        }
+    }
+
+    func testAbsentAttendeeFieldsMeanZeroOrEmpty() throws {
+        let attendee = try JSONDecoder().decode(Attendee.self, from: Data(#"{"nickname":"Vega","ageBand":"25-34"}"#.utf8))
+        XCTAssertEqual(attendee, Attendee(nickname: "Vega", ageBand: "25-34"))
+    }
+
+    func testListeningKeepsTheStoreCurrent() async throws {
+        let store = AttendeeStore.sample(onboarded: true)
+        try await store.listen(attendeeId: "sample-attendee")
+        XCTAssertEqual(store.hints["h7k2q9"], Position(x: 31, y: 65))
+        XCTAssertEqual(store.attendee?.pointsEarned, 450)
+        XCTAssertEqual(store.attendee?.claimed, 0)
+    }
+
+    private func sample(_ name: String) throws -> Data {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "json", subdirectory: "samples"))
+        return try Data(contentsOf: url)
     }
 }
