@@ -12,8 +12,42 @@ func unclaimedHints(_ hints: [String: Position], statuettes: [String: MyStatuett
     return hints.filter { !claimed.contains($0.key) }
 }
 
-/// The Map tab: the festival map filling the tab, a circle for each statuette the attendee has not claimed,
-/// a pin for each one they have, the "x/y claimed" chip and the legend.
+/// How far the map zooms in: 4 times its size when it fills the tab.
+let maxMapZoom: CGFloat = 4
+
+/// Hints close together on screen, shown as one number at their average position, or one hint, shown as its circle.
+struct HintGroup: Equatable {
+    var hintIds: [String]
+    var position: Position
+}
+
+/// The hints grouped by the square of the map they fall in, a square being 84 points across at the zoom's step, for the
+/// map shown `zoom` times its size at zoom 1, `mapSize`. The zoom is rounded down to a half step (1, 1.41, 2, 2.83, 4),
+/// so the groups change only when a step is crossed and do not flicker; at the deepest step every hint is its own
+/// circle, since a number there could not be zoomed into. In order of first hint id, each group's ids in order.
+func hintGroups(_ hints: [String: Position], mapSize: CGSize, zoom: CGFloat) -> [HintGroup] {
+    let square: CGFloat = 84
+    let step = pow(2, (log2(zoom) * 2 + 0.01).rounded(.down) / 2)
+    // ponytail: a fixed grid, as the prototype has: hints either side of a square's edge stay apart and neighbouring
+    // numbers can touch; distance-based grouping if that shows at the festival.
+    let squares = Dictionary(grouping: hints.sorted { $0.key < $1.key }) { hint in
+        guard step < maxMapZoom else { return hint.key }
+        let x = Int(hint.value.x / 100 * mapSize.width * step / square)
+        let y = Int(hint.value.y / 100 * mapSize.height * step / square)
+        return "\(x):\(y)"
+    }
+    return squares.values.map { hints in
+        let count = Double(hints.count)
+        return HintGroup(
+            hintIds: hints.map(\.key),
+            position: Position(x: hints.map(\.value.x).reduce(0, +) / count, y: hints.map(\.value.y).reduce(0, +) / count)
+        )
+    }
+    .sorted { $0.hintIds[0] < $1.hintIds[0] }
+}
+
+/// The Map tab: the festival map filling the tab, a circle for each statuette the attendee has not claimed (a number
+/// where several are close together), a pin for each one they have, the "x/y claimed" chip and the legend.
 struct MapTab: View {
     let hints: [String: Position]
     let statuettes: [String: MyStatuette]
@@ -63,6 +97,7 @@ struct MapTab: View {
             }
             if legendOpen {
                 Label { Text("A statuette is inside") } icon: { HintCircle().frame(width: 16, height: 16) }
+                Label { Text("Several here: zoom in") } icon: { GroupChip(count: 3, small: true) }
                 Label { Text("Yours, the ring is your tier") } icon: {
                     Circle()
                         .fill(Color.huntUnclaimed)
@@ -78,24 +113,39 @@ struct MapTab: View {
     }
 }
 
-/// The circles and pins, laid out over the map at its zoomed size: circles grow with the zoom, pins keep their size.
+/// The circles, numbers and pins, laid out over the map at its zoomed size: circles grow with the zoom, numbers and
+/// pins keep their size. Pins are never grouped.
 struct MapMarks: View {
     let hints: [String: Position]
     let pins: [MyStatuette]
     let openHint: () -> Void
     let openPin: (MyStatuette) -> Void
+    /// The map's zoom and the way to zoom in on a number, both set by the map's scroll view.
+    var zoom: CGFloat = 1
+    var zoomIn: (Position) -> Void = { _ in }
 
     var body: some View {
         GeometryReader { map in
             let point = { (position: Position) in
                 CGPoint(x: position.x / 100 * map.size.width, y: position.y / 100 * map.size.height)
             }
-            ForEach(hints.sorted { $0.key < $1.key }, id: \.key) { hint in
-                // The seed draws a hint circle 6 % of the map's width across.
-                Button(action: openHint) { HintCircle() }
-                    .frame(width: map.size.width * 0.06, height: map.size.width * 0.06)
-                    .position(point(hint.value))
-                    .accessibilityLabel("Hidden statuette")
+            // Before the map is laid out its size is zero, which would put every hint in one number.
+            let filled = map.size == .zero ? [:] : hints
+            ForEach(
+                hintGroups(filled, mapSize: CGSize(width: map.size.width / zoom, height: map.size.height / zoom), zoom: zoom),
+                id: \.hintIds
+            ) { group in
+                if group.hintIds.count == 1 {
+                    // The seed draws a hint circle 6 % of the map's width across.
+                    Button(action: openHint) { HintCircle() }
+                        .frame(width: map.size.width * 0.06, height: map.size.width * 0.06)
+                        .position(point(group.position))
+                        .accessibilityLabel("Hidden statuette")
+                } else {
+                    Button { zoomIn(group.position) } label: { GroupChip(count: group.hintIds.count) }
+                        .position(point(group.position))
+                        .accessibilityLabel("\(group.hintIds.count) hidden statuettes, zoom in")
+                }
             }
             ForEach(pins, id: \.statuetteId) { statuette in
                 if let position = statuette.position, let tier = statuette.tier {
@@ -142,6 +192,23 @@ private struct HintCircle: View {
     }
 }
 
+/// The number of hints in a group: a dark chip with a pink ring, or the legend's smaller one.
+private struct GroupChip: View {
+    let count: Int
+    var small = false
+
+    var body: some View {
+        let height: CGFloat = small ? 20 : 32
+        Text("\(count)")
+            .font(.system(size: small ? 11 : 13, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, small ? 4 : 8)
+            .frame(minWidth: height, minHeight: height)
+            .background(Color.huntPanel, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.huntPink.opacity(0.6)))
+    }
+}
+
 private extension View {
     /// A ring in the tier colour, set off from the mark by a thin dark gap.
     func ringed(_ color: Color) -> some View {
@@ -169,7 +236,7 @@ private struct ZoomableMap: UIViewRepresentable {
 
     func makeUIView(context: Context) -> MapScrollView { MapScrollView(marks: marks) }
 
-    func updateUIView(_ view: MapScrollView, context: Context) { view.marks.rootView = marks }
+    func updateUIView(_ view: MapScrollView, context: Context) { view.show(marks) }
 }
 
 private final class MapScrollView: UIScrollView, UIScrollViewDelegate {
@@ -182,7 +249,7 @@ private final class MapScrollView: UIScrollView, UIScrollViewDelegate {
         self.marks = UIHostingController(rootView: marks)
         super.init(frame: .zero)
         delegate = self
-        maximumZoomScale = 4
+        maximumZoomScale = maxMapZoom
         bounces = false
         bouncesZoom = false
         showsHorizontalScrollIndicator = false
@@ -192,6 +259,7 @@ private final class MapScrollView: UIScrollView, UIScrollViewDelegate {
         self.marks.view.backgroundColor = .clear
         addSubview(image)
         addSubview(self.marks.view)
+        show(marks)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -211,7 +279,31 @@ private final class MapScrollView: UIScrollView, UIScrollViewDelegate {
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { image }
 
-    func scrollViewDidZoom(_ scrollView: UIScrollView) { marks.view.frame = image.frame }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        marks.view.frame = image.frame
+        show(marks.rootView)
+    }
+
+    /// The marks with the zoom, for grouping the hints, and the way to zoom in on a number.
+    func show(_ marks: MapMarks) {
+        var marks = marks
+        marks.zoom = zoomScale
+        marks.zoomIn = { [weak self] in self?.zoomIn(on: $0) }
+        self.marks.rootView = marks
+    }
+
+    /// Doubles the zoom, up to the most, centred on `position` as far as the map's edges allow.
+    private func zoomIn(on position: Position) {
+        let scale = min(maximumZoomScale, zoomScale * 2)
+        let filled = image.bounds.size
+        let visible = CGSize(width: bounds.width / scale, height: bounds.height / scale)
+        zoom(to: CGRect(
+            x: position.x / 100 * filled.width - visible.width / 2,
+            y: position.y / 100 * filled.height - visible.height / 2,
+            width: visible.width,
+            height: visible.height
+        ), animated: true)
+    }
 }
 
 #Preview("100 hints, two claimed") {
