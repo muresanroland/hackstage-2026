@@ -16,6 +16,14 @@ _Avoid_: Sponsor, partner
 A festival-goer who hunts statuettes with the app.
 _Avoid_: User, player, hunter, end user
 
+**Nickname**:
+The name an attendee picks for themselves, shown to other attendees on the leaderboard. Brands and the organiser never see it.
+_Avoid_: Username, display name, handle
+
+**Age band**:
+One of 18-24, 25-34, 35-44, 45+, picked by the attendee. It is the only age data kept, and the only attendee detail a brand sees, always as counts.
+_Avoid_: Age group, age range, age bracket
+
 **Organiser**:
 The company running the festival, which places statuettes and allocates them to brands.
 _Avoid_: Festival (as an actor), event organiser, admin
