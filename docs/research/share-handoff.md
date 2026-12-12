@@ -106,7 +106,7 @@ All six are settled by one rehearsal on the stage phone, with the stage account,
 
 - Register: developer account, "Connect an app", fill in icon, description, Terms of Service and Privacy Policy URLs, and for iOS the App Store URL and bundle ID, then submit for review [T3].
 - The quickstart says "Upon approval, you will be provided with a client key and client secret" [T2]. The registration page lists the credentials on the app page without saying when they appear [T3].
-- Review: "Your app must be published in the Apple App Store" and "Apps that are still in development or testing will not be approved" [T6]. The page gives no duration today; the earlier note `docs/research/share-verification.md` (branch `research/share-verification`) recorded TikTok's "several days to two weeks".
+- Review: "Your app must be published in the Apple App Store" and "Apps that are still in development or testing will not be approved" [T6]. The page gives no duration today; the earlier note `docs/research/share-verification.md` recorded TikTok's "several days to two weeks".
 - Sandbox mode lets an app "try out integrations" without review [T7]. Whether Share Kit works with a sandbox client key is **not documented**.
 
 ### Is it worth building for this demo?

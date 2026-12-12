@@ -214,4 +214,4 @@ Apple pages carry no publication date; all were read on 2026-12-12 from develope
 - **[NF]** NFC Forum, "NFC Data Exchange Format (NDEF)" and "Text Record Type Definition" technical specifications. Named as the owners of the record layout; not read for this note.
 - **[T1]** App Store listing, "NFC Tools" by wakdev, version 3.6, read 2026-12-12 (third-party, not a primary source for iOS behaviour). https://apps.apple.com/us/app/nfc-tools/id1252962749
 
-An earlier pass of this note (commit `e74490d` on this branch) compared the universal-link path in detail, including `apple-app-site-association` hosting on Firebase Hosting and development builds. It was dropped from this version by the scope decision above.
+An earlier pass of this note (commit `e74490d`) compared the universal-link path in detail, including `apple-app-site-association` hosting on Firebase Hosting and development builds. It was dropped from this version by the scope decision above.
