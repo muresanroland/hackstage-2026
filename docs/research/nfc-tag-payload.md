@@ -2,7 +2,7 @@
 
 Research date: 2026-12-12.
 
-**Scope, decided by the user on 2026-12-12:** scanning happens only inside the app, through an in-app Core NFC reader session. iOS must not trigger anything on its own when a phone touches a statuette. The tag carries a statue id; the app reads it and fetches the challenge. Two payloads are compared:
+**Scope, decided by the user on 2026-12-12:** scanning happens only inside the app, through an in-app Core NFC reader session. iOS must not trigger anything on its own when a phone touches a statuette. The tag carries a statuette id; the app reads it and fetches the challenge. Two payloads are compared:
 
 - **(a)** a plain id: an NDEF Text record, a custom (external-type) record, or no payload at all and the tag UID as the id;
 - **(b)** a link that contains the id, which the in-app scan parses.
@@ -11,22 +11,22 @@ Claims carry a source id (`[A1]`, `[SDK]`, `[N1]`, ...) listed in [Sources](#sou
 
 ## Short answer
 
-- Use **(a): one NDEF Text record holding the statue id**, read with `NFCNDEFReaderSession` from a Scan button.
+- Use **(a): one NDEF Text record holding the statuette id**, read with `NFCNDEFReaderSession` from a Scan button.
 - An `https` link (b) is the one payload iOS acts on by itself: every iPhone XS or later shows a notification when it touches the tag outside the app. That breaks the scope decision.
 - Write the tag with NFC Tools. Do not lock it before the demo.
 - Skip copy protection for the demo.
 
-Record to write (example id `statue-01`):
+Record to write (example id `statuette-01`):
 
 ```
 NDEF message, 1 record
   TNF:      0x01 (NFC Forum well-known type)
   Type:     "T" (Text)
   Encoding: UTF-8, language "en"
-  Text:     statue-01
+  Text:     statuette-01
 
-NDEF message bytes (16):
-  D1 01 0C 54 02 65 6E 73 74 61 74 75 65 2D 30 31
+NDEF message bytes (19):
+  D1 01 0F 54 02 65 6E 73 74 61 74 75 65 74 74 65 2D 30 31
 ```
 
 ## 1. What iOS does outside the app, per payload
@@ -68,7 +68,7 @@ Two gaps that the documentation does not close:
 - How reliable that priority is in practice is **unconfirmed** (not tested).
 - The priority lasts only while the session does. With `invalidateAfterFirstRead: true` the session ends on the first read, often with the phone still on the tag. Nothing in the docs stops background reading from then reading the same tag and posting its notification over the challenge screen. **Unconfirmed**, and it can only happen with a URI payload.
 
-**(b) with a custom scheme** (`myapp://statue/statue-01`) avoids the notification as far as documented, but then it is no longer a link iOS will follow, so it is a plain id with extra parsing.
+**(b) with a custom scheme** (`myapp://statuette/statuette-01`) avoids the notification as far as documented, but then it is no longer a link iOS will follow, so it is a plain id with extra parsing.
 
 ## 3. `NFCNDEFReaderSession` vs `NFCTagReaderSession`
 
@@ -121,7 +121,7 @@ Stage reliability, from the documented rules:
 ## Tag types
 
 - NTAG213/215/216 are NFC Forum Type 2 Tags, ISO/IEC 14443 Type A, with a factory-programmed, write-protected 7-byte UID [N1].
-- NDEF capacity at delivery: 144 / 496 / 872 bytes [N1]. The record above is 16 bytes.
+- NDEF capacity at delivery: 144 / 496 / 872 bytes [N1]. The record above is 19 bytes.
 - They ship NDEF-formatted with an empty message (`03 00 FE`) [N1], so no formatting step is needed.
 - Core NFC reads NDEF on "NFC Forum Tag type 1 to 5" [SDK]. Apple does not name NTAG models. That NTAG21x reports `mifareFamily == .ultralight` is **unconfirmed**.
 
@@ -131,11 +131,11 @@ With in-app scanning only, a shared link cannot count as a scan. What remains is
 
 | Method | Needs | Stops |
 |---|---|---|
-| UID check | `NFCTagReaderSession`, and the UID stored per statue | A copy of the text on another tag. The UID is static and readable by any phone: an identifier, not a secret. |
+| UID check | `NFCTagReaderSession`, and the UID stored per statuette | A copy of the text on another tag. The UID is static and readable by any phone: an identifier, not a secret. |
 | NTAG21x UID / counter ASCII mirror | Tag configuration [N1] | Nothing cryptographic. |
 | NTAG 424 DNA SUN | Different tags, AES-128 keys per tag, a server check; each read yields encrypted UID + counter and a CMAC, and the counter is there "to allow replay detection" [N2][N3] | Copies and replays. |
 
-Worth it for the demo: no. One phone scans one statuette the team controls. The cheap rule for later is one scan per user per statue, enforced in the backend, plus the UID check if cloned tags become a problem.
+Worth it for the demo: no. One phone scans one statuette the team controls. The cheap rule for later is one scan per user per statuette, enforced in the backend, plus the UID check if cloned tags become a problem.
 
 ## Recommendation: (a), a Text record
 
@@ -147,7 +147,7 @@ Why (a) over (b):
 
 Why a Text record over the other forms of (a):
 
-- **Over the UID alone.** The UID needs `NFCTagReaderSession`, a connect step, and a registration step that maps each UID to a statue; replacing a damaged tag means a database change. It writes nothing and cannot be altered, which makes it a good later hardening (store the UID next to the id and check both), not a first build.
+- **Over the UID alone.** The UID needs `NFCTagReaderSession`, a connect step, and a registration step that maps each UID to a statuette; replacing a damaged tag means a database change. It writes nothing and cannot be altered, which makes it a good later hardening (store the UID next to the id and check both), not a first build.
 - **Over an external-type record.** Same behaviour on iOS, but it has to be written with own code or NFC Tools' "personalised data" and is not readable at a glance in a tag app.
 
 What to write:
@@ -156,27 +156,27 @@ What to write:
 NDEF message, 1 record
   header   D1      MB=1, ME=1, SR=1, TNF=0x01 (well-known)
   type len 01
-  payload  0C      12 bytes
+  payload  0F      15 bytes
   type     54      "T"
   payload  02      status: UTF-8, language code length 2
            65 6E   "en"
-           73 74 61 74 75 65 2D 30 31   "statue-01"
+           73 74 61 74 75 65 74 74 65 2D 30 31   "statuette-01"
 
-D1 01 0C 54 02 65 6E 73 74 61 74 75 65 2D 30 31
+D1 01 0F 54 02 65 6E 73 74 61 74 75 65 74 74 65 2D 30 31
 ```
 
-- In NFC Tools: Write > Add a record > Text > `statue-01` > Write.
+- In NFC Tools: Write > Add a record > Text > `statuette-01` > Write.
 - On the tag the writer wraps the message in an NDEF TLV (`03 10 ... FE`) after any bytes the tag already carries there (NTAG213 ships with a lock-control TLV first [N1]). The tool does this.
 - For another id only the text and the two length bytes change: payload length = 3 + id length.
-- Keep the id to lowercase ASCII letters, digits and hyphens, equal to the key the challenge is stored under, and treat it as untrusted input: an unknown id shows "not a statue", nothing else.
-- The byte layout follows the NFC Forum NDEF and Text Record Type specifications, which were not re-read for this note [NF]. Confirm by reading the tag back: the record must show as Text, `en`, `statue-01`.
+- Keep the id to lowercase ASCII letters, digits and hyphens, equal to the key the challenge is stored under, and treat it as untrusted input: an unknown id shows "not a statuette", nothing else.
+- The byte layout follows the NFC Forum NDEF and Text Record Type specifications, which were not re-read for this note [NF]. Confirm by reading the tag back: the record must show as Text, `en`, `statuette-01`.
 
 Reading it:
 
 ```swift
 // Scan button
 session = NFCNDEFReaderSession(delegate: self, queue: nil, invalidateAfterFirstRead: true)
-session?.alertMessage = "Hold your iPhone near the statue."
+session?.alertMessage = "Hold your iPhone near the statuette."
 session?.begin()
 
 // didDetectNDEFs (not on the main thread)
