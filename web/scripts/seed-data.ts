@@ -59,7 +59,7 @@ const GROUPS: [string, string, number, number][] = [
   ["lidl", "Lidl", 15, 7400],
   ["emag", "eMAG", 15, 7000],
   ["bt", "BT", 14, 6300],
-  ["oppo", "OPPO", 12, 5400],
+  ["red-bull", "Red Bull", 12, 5400],
   ["organiser", "Nibiru", 10, 4500],
 ];
 const FESTIVAL_VISITORS = 6480;

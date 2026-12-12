@@ -35,12 +35,12 @@ test("the festival and Coca-Cola carry the decided numbers", () => {
     lidl: 7_400,
     emag: 7_000,
     bt: 6_300,
-    oppo: 5_400,
+    "red-bull": 5_400,
     organiser: 4_500,
   });
   expect(organiser).not.toHaveProperty("redemptions");
   expect(seed.counters.ursus.redemptions).toBeGreaterThan(0);
-  for (const id of ["lidl", "emag", "bt", "oppo"]) expect(seed.counters[id].redemptions).toBe(0);
+  for (const id of ["lidl", "emag", "bt", "red-bull"]) expect(seed.counters[id].redemptions).toBe(0);
 });
 
 test("Vega and Orion carry the pinned numbers, positions and challenges", () => {
@@ -70,7 +70,7 @@ test("100 statuettes with the decided allocation, each inside the site outline, 
   expect(ids[99]).toBe("S100");
   const count: Record<string, number> = {};
   for (const s of Object.values(seed.statuettes)) count[s.brandId ?? "organiser"] = (count[s.brandId ?? "organiser"] ?? 0) + 1;
-  expect(count).toEqual({ "coca-cola": 18, ursus: 16, lidl: 15, emag: 15, bt: 14, oppo: 12, organiser: 10 });
+  expect(count).toEqual({ "coca-cola": 18, ursus: 16, lidl: 15, emag: 15, bt: 14, "red-bull": 12, organiser: 10 });
   expect(new Set(Object.values(seed.statuettes).map((s) => s.name)).size).toBe(100);
   for (const [id, s] of Object.entries(seed.statuettes)) {
     expect(insideSite(s.position)).toBe(true);
