@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { collection, doc, limit, onSnapshot, orderBy, query, where, type Timestamp } from "firebase/firestore";
-import { Bars, FestivalMap, Header, Num, TierName, Track } from "@/components/dashboard";
-import { AGE_BANDS, TIERS, type Counter, type Position, type Share } from "@/contract/types";
+import { AgeBandsAndTiers, Bars, FestivalMap, Header, Hero, Num, TierName, Track } from "@/components/dashboard";
+import { TIERS, type Counter, type Position, type Share } from "@/contract/types";
 import { stored, webFirestore } from "@/lib/firebase-web";
 
 /** What the server renders into the page: no counts, those come live. */
@@ -68,31 +68,7 @@ export function BrandDashboard({
         <p className="page note">Waiting for the numbers…</p>
       ) : (
         <div className="page">
-          <div className="hero">
-            <div className="kpi">
-              <span>Scans</span>
-              <Num value={counter.scans} />
-              <em>at your {statuettes.length} statuettes</em>
-            </div>
-            <div className="kpi">
-              <span>Unique visitors</span>
-              <Num value={counter.uniqueVisitors} />
-              <em>attendees who scanned at least once</em>
-            </div>
-            <div className="kpi">
-              <span>Completions</span>
-              <Num value={TIERS.reduce((total, tier) => total + counter.completions[tier], 0)} />
-              <em>
-                <Track n={3} />
-                <Num value={counter.completions.gold} /> at gold
-              </em>
-            </div>
-            <div className="kpi">
-              <span>Shared videos</span>
-              <Num value={counter.sharedVideos} />
-              <em>with your brand in them</em>
-            </div>
-          </div>
+          <Hero counter={counter} scansNote={`at your ${statuettes.length} statuettes`} videosNote="with your brand in them" />
 
           <div className="three">
             <div className="card">
@@ -116,17 +92,7 @@ export function BrandDashboard({
                 </span>
               </p>
             </div>
-            <div className="card">
-              <h2>Unique visitors by age band</h2>
-              <Bars rows={AGE_BANDS.map((band) => ({ label: band, value: counter.visitorsByAgeBand[band] }))} />
-              <h2>Completions by tier</h2>
-              <Bars
-                rows={TIERS.map((tier, i) => ({
-                  label: <><TierName tier={tier} />{i ? "" : " (claims)"}</>,
-                  value: counter.completions[tier],
-                }))}
-              />
-            </div>
+            <AgeBandsAndTiers counter={counter} />
             <div className="card">
               <h2>Where your scans happen</h2>
               <FestivalMap spots={statuettes.map((s) => ({ ...s, scans: counter.statuettes?.[s.id]?.scans ?? 0 }))} />
