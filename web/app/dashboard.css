@@ -1,0 +1,69 @@
+/* The dashboards' look, from prototypes/dashboards.html (hackstage-2026-bfp): one near-grey night ramp;
+   pink is the only accent and marks what is live (the flash, the glow, the "Shared videos" bar). */
+:root{--bg:#121116;--deep:#0d0c10;--panel:#18171c;--raise:#222127;--line:rgba(238,236,242,.08);--line2:rgba(238,236,242,.16);--ink:#eeecf2;--sub:#a6a3ad;--mute:#86838e;--pink:#ff4fb0;--onpink:#1a0612;--live:#4cc38a;--bronze:#c07a45;--silver:#c3c9d2;--gold:#e6bd4a;--ease:cubic-bezier(.22,1,.36,1);--sans:var(--font-sans),system-ui,-apple-system,sans-serif;--mono:var(--font-mono),ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/20px var(--sans);font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}
+b,h1,h2{font-weight:500}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.top{display:flex;align-items:center;gap:16px;height:64px;padding:0 24px;border-bottom:1px solid var(--line)}
+.top h1{font-size:18px;line-height:1}
+.top h1 small{color:var(--sub);font-weight:400;font-size:14px;margin-left:12px}
+.top .mark{display:flex;align-items:center;height:32px;padding-left:16px;border-left:1px solid var(--line2);font-size:18px;font-weight:500}
+.top .mark img{height:32px;width:auto}
+.live{display:inline-flex;align-items:center;gap:8px;color:var(--sub);font:12px/16px var(--mono)}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--live)}
+.tabs{display:inline-flex;gap:2px;padding:2px;background:var(--deep);border:1px solid var(--line);border-radius:10px;margin-left:auto}
+.tabs a{display:flex;align-items:center;height:32px;padding:0 12px;border-radius:8px;color:var(--sub);text-decoration:none;transition:color .15s var(--ease),background-color .15s var(--ease)}
+.tabs a:hover{color:var(--ink)}
+.tabs a.on{background:var(--raise);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.page{padding:24px;display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column}
+.card h2{font-size:14px;line-height:20px;color:var(--sub);margin-bottom:12px}
+.card h2:not(:first-child){margin-top:20px}
+.kpi>span{display:block;color:var(--sub);font-size:16px;line-height:24px}
+.kpi em{display:flex;align-items:center;gap:8px;margin-top:8px;font:normal 12px/16px var(--mono);color:var(--mute)}
+.num{display:inline-block;font-weight:500;border-radius:8px;padding:0 4px;margin-left:-4px}
+.kpi em .num{margin:0 -4px}
+/* the scan landing: the changed figure fills with pink and fades, nothing moves */
+.flash{animation:flash 2.4s var(--ease)}
+@keyframes flash{0%,35%{background:var(--pink);color:var(--onpink)}100%{background:transparent}}
+/* the tier track: three dots, filled up to the tier */
+.tt{display:inline-flex;gap:4px;flex:none}
+.tt i{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line2)}
+.tt i.on{box-shadow:none}.tt i.on:nth-child(1){background:var(--bronze)}.tt i.on:nth-child(2){background:var(--silver)}.tt i.on:nth-child(3){background:var(--gold)}
+.tl{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.map{position:relative;aspect-ratio:930/740;container-type:inline-size;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.st{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center}
+.st i{grid-area:1/1;border-radius:50%}
+.st u{grid-area:1/1;width:1.3cqw;height:1.3cqw;min-width:6px;min-height:6px;border-radius:50%;background:var(--ink);border:2px solid var(--bg)}
+.st span{position:absolute;left:50%;top:calc(50% + 1.4cqw);transform:translateX(-50%);white-space:nowrap;text-align:center;font-size:clamp(11px,1.5cqw,15px);line-height:1.2;text-shadow:0 0 4px #121116,0 0 4px #121116,0 0 4px #121116}
+.st span b{display:block;font-size:clamp(12px,2.1cqw,22px);border-radius:6px;padding:0 4px}
+.st.flash{animation:none}.st.flash i{animation:pulse 2.4s var(--ease)}.st.flash b{animation:flash 2.4s var(--ease)}
+@keyframes pulse{0%{transform:scale(1.8)}100%{transform:scale(1)}}
+.bars{display:grid;grid-auto-rows:minmax(32px,1fr);flex:1 1 auto;font-size:clamp(14px,1vw,18px)}
+.bar{display:grid;grid-template-columns:10.5em minmax(0,1fr) 4em;align-items:center;gap:12px}
+.bar>span:first-child{display:flex;align-items:center;gap:8px}
+.bar .tr{height:8px;border-radius:2px;background:var(--raise);overflow:hidden}
+.bar .tr i{display:block;height:100%;border-radius:2px;background:#6d6a76}
+.bar .tr i.hot{background:var(--pink)}
+.bar .v{text-align:right;font-weight:500;border-radius:6px;padding:0 4px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--mute);font:400 12px/16px var(--mono);padding:0 8px 8px;border-bottom:1px solid var(--line)}
+td{height:44px;padding:0 8px;border-bottom:1px solid var(--line)}
+tr.flash{animation:none}tr.flash td{animation:rowflash 2.4s var(--ease)}@keyframes rowflash{0%,35%{background:rgba(255,79,176,.24)}100%{background:transparent}}
+button.ctl{font:inherit;color:var(--ink);background:var(--raise);border:1px solid var(--line);border-radius:8px;height:32px;padding:0 12px;cursor:pointer;transition:background-color .15s var(--ease),transform .15s var(--ease)}
+button.ctl:hover{background:#2b2a31}
+button.ctl:active{transform:scale(.98)}
+.note{color:var(--mute);font:400 12px/16px var(--mono)}
+.note b{color:var(--ink);font-weight:400}
+.foot{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:12px}.foot .num{margin-left:0}
+.ctlrow{display:flex;align-items:center;gap:16px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ctlrow>b{flex:1}.ctlrow small{display:block;margin-top:4px}
+
+/* scoreboard: the numbers lead, the map is the widest card */
+.hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.hero .kpi{padding:20px 24px;border-right:1px solid var(--line)}.hero .kpi:last-child{border:0}
+.hero .kpi>.num{font-size:clamp(44px,6.2vw,96px);line-height:1;letter-spacing:-.02em;margin-top:8px;border-radius:12px}
+.three{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr);gap:16px}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}

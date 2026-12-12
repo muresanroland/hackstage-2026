@@ -18,15 +18,21 @@ npm run build      # production build
 npm start          # serve the production build
 ```
 
+## Dashboards
+
+`/brand/[brandId]` is a server component that reads the brand and its statuettes with the Admin SDK and hands plain objects to a client component (`app/brand/[brandId]/brand-dashboard.tsx`), which listens with the web SDK to `counters/{brandId}` and to the brand's 20 newest `shares`. A number that changes flashes, the scanned statuette's glow pulses, a new share row flashes. The pieces both dashboards use are in `components/dashboard.tsx`, the look in `app/dashboard.css` (from `prototypes/dashboards.html`). The header shows `public/logos/<brandId>.svg` when it exists, else the brand's name. Shown full screen on a projector at 1920 x 1080.
+
+To see it on the emulator: start it (`firebase emulators:start --only firestore --project demo-hackstage` at the repo root), seed it (see Seed), then run `npm run dev` with `FIRESTORE_EMULATOR_HOST` and `GCLOUD_PROJECT` set for the server and the two `NEXT_PUBLIC_*` variables in Firebase below for the browser, and open `/brand/coca-cola`.
+
 ## Contract
 
-`contract/types.ts` holds the types of every Firestore document and of both routes' bodies and answers. `contract/decide.ts` holds the routes' decisions: `decideScan` and `decideVerifyShare` take the documents a route read and return what to write and what to answer, with no Firestore import. Times are a `Date` in a document (Firestore stores a Timestamp) and an ISO 8601 string in route JSON. `contract/decide.test.ts` also checks that each file in `../contract/samples/` is the answer the logic gives.
+`contract/types.ts` holds the types of every Firestore document and of both routes' bodies and answers, and the lists of tiers and age bands (`TIERS`, `AGE_BANDS`). `contract/decide.ts` holds the routes' decisions: `decideScan` and `decideVerifyShare` take the documents a route read and return what to write and what to answer, with no Firestore import. Times are a `Date` in a document (Firestore stores a Timestamp) and an ISO 8601 string in route JSON. `contract/decide.test.ts` also checks that each file in `../contract/samples/` is the answer the logic gives.
 
 The routes (`app/api/scan/route.ts`, `app/api/verify-share/route.ts`) only verify the token, read the documents in one transaction, call the decision and write what it returns; their shared pieces are in `lib/routes.ts`. The share check is `lib/share-check.ts`, a stub that returns true. The counter documents must exist (the seed creates them): a route increments them with `update`.
 
 ## Firebase
 
-- Browser: the web SDK's config comes from the `NEXT_PUBLIC_FIREBASE_*` variables (`lib/firebase-web.ts`). Copy `.env.example` to `.env.local` and fill it in from the Firebase console. The build passes without them.
+- Browser: the web SDK's config comes from the `NEXT_PUBLIC_FIREBASE_*` variables (`lib/firebase-web.ts`). Copy `.env.example` to `.env.local` and fill it in from the Firebase console. The build passes without them. To make the dashboards listen to the emulator, set `NEXT_PUBLIC_FIREBASE_PROJECT_ID` to the emulator's project and `NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST` to its `host:port` (both are read at build time, so restart `npm run dev` after changing them).
 - Server: the Admin SDK is initialised with no arguments (`lib/firebase-admin.ts`). On App Hosting it gets its credentials from the backend's service account; anywhere else it uses Application Default Credentials.
 - The Firestore rules and indexes live at the repo root (`firebase.json`, `firestore.rules`, `firestore.indexes.json`).
 - Rules tests: `firestore-rules.test.ts`, run by `npm run test:rules`. It starts the Firestore emulator under the `demo-hackstage` project (no real project or credentials needed), runs the tests and stops it. Needs the Firebase CLI (`npm install -g firebase-tools`) and Java 21 or later.
