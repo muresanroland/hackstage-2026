@@ -28,10 +28,16 @@ struct TabsView: View {
         // so the ends of scrolling screens would stay hidden behind the bar.
         VStack(spacing: 0) {
             NavigationStack {
-                Text(tab.rawValue)
-                    .font(.largeTitle.weight(.semibold))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .navigationDestination(item: $scanned) { StatuetteScreen(statuette: $0, scanned: true) }
+                Group {
+                    switch tab {
+                    case .leaderboard: LeaderboardView(store: store)
+                    case .points: PointsView(store: store)
+                    default: Text(tab.rawValue).font(.largeTitle.weight(.semibold))
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.huntBackground)
+                .navigationDestination(item: $scanned) { StatuetteScreen(statuette: $0, scanned: true) }
             }
             bar
         }

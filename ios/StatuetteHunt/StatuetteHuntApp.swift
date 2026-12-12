@@ -36,7 +36,14 @@ struct RootView: View {
             case .onboarding(let attendeeId):
                 OnboardingView(store: store, attendeeId: attendeeId) { launch = .tabs }
             case .tabs:
-                TabsView(store: store)
+                TabsView(store: store).task {
+                    do {
+                        // Already signed in: this only returns the attendee id.
+                        try await store.listen(attendeeId: store.signIn())
+                    } catch {
+                        launch = .failed
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
