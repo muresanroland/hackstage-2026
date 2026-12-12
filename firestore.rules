@@ -1,10 +1,40 @@
 rules_version = '2';
 
-// Placeholder: denies every client read and write.
+// Clients write only their own attendee document, once. Everything else is
+// written by the Next.js routes and the seed with the Admin SDK, which skips
+// these rules. statuettes, brands, scans, completions and any path not matched
+// here: no client access.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+    match /hints/{id} {
+      allow read;
+    }
+    match /counters/{id} {
+      allow read;
+    }
+    match /shares/{id} {
+      allow read;
+    }
+    match /rewards/{id} {
+      allow read;
+    }
+    match /leaderboard/{attendeeId} {
+      allow read: if request.auth != null;
+    }
+    match /attendees/{attendeeId} {
+      allow read: if request.auth != null && request.auth.uid == attendeeId;
+      // create only: a second write to an existing document is an update.
+      allow create: if request.auth != null && request.auth.uid == attendeeId
+        && request.resource.data.keys().hasOnly(['nickname', 'ageBand'])
+        && request.resource.data.keys().hasAll(['nickname', 'ageBand'])
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() >= 1
+        && request.resource.data.nickname.size() <= 16
+        && request.resource.data.ageBand in ['18-24', '25-34', '35-44', '45+'];
+
+      match /statuettes/{statuetteId} {
+        allow read: if request.auth != null && request.auth.uid == attendeeId;
+      }
     }
   }
 }

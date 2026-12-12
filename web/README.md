@@ -11,7 +11,8 @@ npm install        # once
 npm run dev        # development server on http://localhost:3000
 npm run lint       # ESLint
 npm run typecheck  # route types, then tsc
-npm test           # Vitest, once
+npm test           # Vitest, once (all but the rules tests)
+npm run test:rules # the Firestore rules tests, on the emulator
 npm run build      # production build
 npm start          # serve the production build
 ```
@@ -25,3 +26,4 @@ npm start          # serve the production build
 - Browser: the web SDK's config comes from the `NEXT_PUBLIC_FIREBASE_*` variables (`lib/firebase-web.ts`). Copy `.env.example` to `.env.local` and fill it in from the Firebase console. The build passes without them.
 - Server: the Admin SDK is initialised with no arguments (`lib/firebase-admin.ts`). On App Hosting it gets its credentials from the backend's service account; anywhere else it uses Application Default Credentials.
 - The Firestore rules and indexes live at the repo root (`firebase.json`, `firestore.rules`, `firestore.indexes.json`).
+- Rules tests: `firestore-rules.test.ts`, run by `npm run test:rules`. It starts the Firestore emulator under the `demo-hackstage` project (no real project or credentials needed), runs the tests and stops it. Needs the Firebase CLI (`npm install -g firebase-tools`) and Java 21 or later.
