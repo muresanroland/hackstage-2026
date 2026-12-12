@@ -16,7 +16,7 @@ xcodebuild test -project StatuetteHunt.xcodeproj -scheme StatuetteHunt \
 
 The destination pins iOS 17.5, the app's lowest supported iOS. Without the OS, xcodebuild looks for an iPhone 15 Pro on the newest installed runtime and stops when there is none. If the 17.5 runtime is missing, install it with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`.
 
-The Simulator build needs no development team. Running on an iPhone does: pick the team in the StatuetteHunt target, Signing & Capabilities. NFC only works on an iPhone.
+The Simulator build needs no development team. Running on an iPhone uses the team set in the StatuetteHunt target (`DEVELOPMENT_TEAM = 5L7SMAFLQM`, the paid Apple Developer account, Signing & Capabilities); automatic signing makes the profile with the NFC capability. To build from the command line add `-allowProvisioningUpdates` and `-destination 'platform=iOS,id=<UDID>'`; `xcrun devicectl list devices` gives the UDID. NFC only works on an iPhone.
 
 ## Firebase: `GoogleService-Info.plist`
 
