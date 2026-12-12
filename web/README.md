@@ -1,6 +1,6 @@
 # web
 
-The Next.js app (App Router, TypeScript) of the festival scavenger hunt: the organiser dashboard at `/organiser` and the brand dashboard at `/brand/[brandId]`. Hosted on Firebase App Hosting (`apphosting.yaml`). Needs Node 22 or later.
+The Next.js app (App Router, TypeScript) of the festival scavenger hunt: the organiser dashboard at `/organiser` the brand dashboard at `/brand/[brandId]`, and the attendee app's routes `POST /api/scan` and `POST /api/verify-share`. Hosted on Firebase App Hosting (`apphosting.yaml`). Needs Node 22 or later.
 
 ## Commands
 
@@ -20,6 +20,8 @@ npm start          # serve the production build
 ## Contract
 
 `contract/types.ts` holds the types of every Firestore document and of both routes' bodies and answers. `contract/decide.ts` holds the routes' decisions: `decideScan` and `decideVerifyShare` take the documents a route read and return what to write and what to answer, with no Firestore import. Times are a `Date` in a document (Firestore stores a Timestamp) and an ISO 8601 string in route JSON. `contract/decide.test.ts` also checks that each file in `../contract/samples/` is the answer the logic gives.
+
+The routes (`app/api/scan/route.ts`, `app/api/verify-share/route.ts`) only verify the token, read the documents in one transaction, call the decision and write what it returns; their shared pieces are in `lib/routes.ts`. The share check is `lib/share-check.ts`, a stub that returns true. The counter documents must exist (the seed creates them): a route increments them with `update`.
 
 ## Firebase
 
