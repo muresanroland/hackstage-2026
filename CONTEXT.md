@@ -51,6 +51,10 @@ _Avoid_: Level, difficulty, medal
 One in-app NFC read of a statuette by an attendee, recorded every time whether or not a completion follows. A read of a tag that is not a statuette is not a scan.
 _Avoid_: Visit, tap, check-in
 
+**Unique visitors**:
+The number of different attendees with at least one scan, counted for one statuette, for a brand's statuettes or for the whole festival. It is the only place an attendee is called a visitor.
+_Avoid_: Reach, unique attendees, footfall
+
 **Completion**:
 One attendee finishing one challenge. It happens at most once per attendee and challenge.
 
