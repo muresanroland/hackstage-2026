@@ -156,6 +156,27 @@ final class StatuetteHuntTests: XCTestCase {
         XCTAssertEqual(unclaimedHints(hints, statuettes: [claimed.statuetteId: claimed]), hints)
     }
 
+    func testZoomingInSplitsTheHintGroupsAndEveryHintIsInOneGroup() async throws {
+        let store = AttendeeStore.sample(onboarded: true)
+        try await store.listen(attendeeId: "sample-attendee")
+        XCTAssertEqual(store.hints.count, 100)
+        // The map filling an iPhone 15 Pro's Map tab at zoom 1.
+        let map = CGSize(width: 955, height: 760)
+        let zooms: [CGFloat] = [1, 1.3, 2, 4]
+        let groups = zooms.map { hintGroups(store.hints, mapSize: map, zoom: $0) }
+        XCTAssertLessThan(groups[0].count, groups[2].count)
+        XCTAssertLessThan(groups[2].count, groups[3].count)
+        XCTAssertEqual(groups[1], groups[0], "1.3 has not crossed the first step, 1.4")
+        XCTAssertEqual(groups[3].count, 100, "At the deepest zoom every hint is its own circle")
+        for zoomed in groups {
+            XCTAssertEqual(zoomed.flatMap(\.hintIds).sorted(), store.hints.keys.sorted())
+        }
+        let pair = try XCTUnwrap(groups[0].first { $0.hintIds.count == 2 })
+        let a = try XCTUnwrap(store.hints[pair.hintIds[0]])
+        let b = try XCTUnwrap(store.hints[pair.hintIds[1]])
+        XCTAssertEqual(pair.position, Position(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), "A number sits at its hints' average")
+    }
+
     func testTheCollectionListsTheClaimedStatuettesAndCountsTheOthers() async throws {
         let store = AttendeeStore.sample(onboarded: true)
         try await store.listen(attendeeId: "sample-attendee")

@@ -93,5 +93,5 @@ _Avoid_: Bonus event, plus rewards, promotion
 The state of a statuette for one attendee when a released challenge is the next one in their climb and they have not completed it.
 
 **Hint**:
-The area an attendee sees on the festival map for a statuette they have not claimed: it contains the statuette, but shows neither the exact location nor the brand. The brand shows from that attendee's first scan of the statuette; after the claim they see its exact location.
+The area an attendee sees on the festival map for a statuette they have not claimed: it contains the statuette, but shows neither the exact location nor the brand. The brand shows from that attendee's first scan of the statuette; after the claim they see its exact location. Where several hints are close together the app shows their number instead, until the attendee zooms in.
 _Avoid_: Clue, zone
