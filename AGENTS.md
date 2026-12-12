@@ -92,3 +92,17 @@ The five default triage roles, used as-is as Beads labels. See `docs/agents/tria
 ### Domain docs
 
 Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Web app (`web/`)
+
+One Next.js app (App Router, TypeScript): the organiser dashboard at `/organiser`, the brand dashboard at `/brand/[brandId]`. Needs Node 22 or later. Firestore rules and indexes are at the repo root (`firebase.json`). More in `web/README.md`.
+
+Gates, run in `web/` (all four must pass before a pull request):
+
+```bash
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
