@@ -8,6 +8,7 @@ b,h1,h2{font-weight:500}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .top{display:flex;align-items:center;gap:16px;height:64px;padding:0 24px;border-bottom:1px solid var(--line)}
 .top h1{font-size:18px;line-height:1}
+.top h1 a{color:inherit;text-decoration:none}
 .top h1 small{color:var(--sub);font-weight:400;font-size:14px;margin-left:12px}
 .top .mark{display:flex;align-items:center;height:32px;padding-left:16px;border-left:1px solid var(--line2);font-size:18px;font-weight:500}
 .top .mark img{height:32px;width:auto}

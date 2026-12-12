@@ -317,7 +317,7 @@ export function AgeBandsAndTiers({ counter }: { counter: Counter }) {
   );
 }
 
-/** The header with the "Brand / Organiser" tabs; children go after the title (the brand's logo or name). */
+/** The header: "Nibiru Hunt" links home, then the "Brand / Organiser" tabs; children go after the title (the brand's logo or name). */
 export function Header({
   sub,
   on,
@@ -332,7 +332,8 @@ export function Header({
   return (
     <div className="top">
       <h1>
-        Nibiru Hunt<small>{sub}</small>
+        <Link href="/">Nibiru Hunt</Link>
+        <small>{sub}</small>
       </h1>
       {children}
       <span className="live">Live</span>
