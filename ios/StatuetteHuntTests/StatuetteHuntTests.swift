@@ -93,7 +93,41 @@ final class StatuetteHuntTests: XCTestCase {
         try await store.listen(attendeeId: "sample-attendee")
         XCTAssertEqual(store.hints["h7k2q9"], Position(x: 31, y: 65))
         XCTAssertEqual(store.attendee?.pointsEarned, 450)
-        XCTAssertEqual(store.attendee?.claimed, 0)
+        XCTAssertEqual(store.attendee?.claimed, 2)
+        XCTAssertEqual(store.attendeeId, "sample-attendee")
+        XCTAssertEqual(store.rewards.map(\.id), ["drink", "merch", "backstage"])
+    }
+
+    func testOwnRowIsAddedBelowOnlyWhenOutsideTheTop() {
+        let top = [
+            LeaderboardEntry(id: "a", nickname: "luna", pointsEarned: 900),
+            LeaderboardEntry(id: "b", nickname: "orbit", pointsEarned: 700),
+            LeaderboardEntry(id: "c", nickname: "mira", pointsEarned: 700),
+            LeaderboardEntry(id: "d", nickname: "sol", pointsEarned: 500),
+        ]
+        let inside = leaderboardRows(Leaderboard(top: top, rank: 2), me: top[2])
+        XCTAssertEqual(inside.map(\.entry.id), ["a", "b", "c", "d"])
+        XCTAssertEqual(inside.map(\.rank), [1, 2, 2, 4])
+
+        let me = LeaderboardEntry(id: "me", nickname: "nova", pointsEarned: 450)
+        let outside = leaderboardRows(Leaderboard(top: top, rank: 2150), me: me)
+        XCTAssertEqual(outside.map(\.entry.id), ["a", "b", "c", "d", "me"])
+        XCTAssertEqual(outside.last?.rank, 2150)
+    }
+
+    func testRedeemNeedsTheWholePriceAndOtherwiseShowsWhatIsMissing() {
+        let merch = Reward(id: "merch", name: "Festival merch", price: 800, offeredBy: "Coca-Cola")
+        XCTAssertEqual(merch.missing(450), 350)
+        XCTAssertEqual(merch.missing(799), 1)
+        XCTAssertEqual(merch.missing(800), 0)
+        XCTAssertEqual(merch.missing(950), 0)
+    }
+
+    func testNextMilestoneIsTheFirstAboveTheClaimedCount() {
+        XCTAssertEqual(nextMilestone(2).claimed, 5)
+        XCTAssertEqual(nextMilestone(5).claimed, 10)
+        XCTAssertEqual(nextMilestone(10).bonus, 2500)
+        XCTAssertEqual(nextMilestone(100).claimed, 100)
     }
 
     func testTheStatuetteIdIsTheFirstTextRecord() throws {

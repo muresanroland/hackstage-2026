@@ -34,6 +34,8 @@ final class AttendeeStore {
     private(set) var rewards: [Reward] = []
     /// Fetched, not listened to: set by `refreshLeaderboard`.
     private(set) var leaderboard: Leaderboard?
+    /// Set by `listen`.
+    private(set) var attendeeId: String?
 
     /// Signs in anonymously unless already signed in; returns the attendee id.
     var signIn: () async throws -> String
@@ -80,6 +82,7 @@ final class AttendeeStore {
 
     /// Keeps the store current until the calling task is cancelled or a listener fails.
     func listen(attendeeId: String) async throws {
+        self.attendeeId = attendeeId
         for try await update in updates(attendeeId) {
             switch update {
             case .hints(let value): hints = value
@@ -159,7 +162,8 @@ final class AttendeeStore {
         }
     )
 
-    static func sample(onboarded: Bool) -> AttendeeStore {
+    /// The demo attendee with `points` as balance and points earned, ranked 2,150th, and the seeded rewards.
+    static func sample(onboarded: Bool, points: Int = 450) -> AttendeeStore {
         AttendeeStore(
             signIn: { "sample-attendee" },
             isOnboarded: { _ in onboarded },
@@ -167,11 +171,22 @@ final class AttendeeStore {
             updates: { _ in
                 AsyncThrowingStream { continuation in
                     continuation.yield(.hints(["h7k2q9": Position(x: 31, y: 65)]))
-                    continuation.yield(.attendee(Attendee(nickname: "Vega", ageBand: "25-34", balance: 450, pointsEarned: 450)))
+                    continuation.yield(.attendee(Attendee(nickname: "nova", ageBand: "25-34", balance: points, pointsEarned: points, claimed: 2)))
+                    continuation.yield(.rewards([
+                        Reward(id: "drink", name: "A drink", price: 300, brandId: "ursus", offeredBy: "Ursus"),
+                        Reward(id: "merch", name: "Festival merch", price: 800, brandId: "coca-cola", offeredBy: "Coca-Cola"),
+                        Reward(id: "backstage", name: "Backstage upgrade", price: 2000, brandId: nil, offeredBy: "Nibiru"),
+                    ]))
                     continuation.finish()
                 }
             },
-            fetchLeaderboard: { _ in Leaderboard(top: [], rank: 1) },
+            fetchLeaderboard: { _ in
+                let nicknames = "luna orbit comet_kid stardust mira apollo nebula rocketman ziggy cosmo halley pixel astra quasar dune echo sol kepler ion juno"
+                let top = nicknames.split(separator: " ").enumerated().map { index, nickname in
+                    LeaderboardEntry(id: "seed-\(index + 1)", nickname: String(nickname), pointsEarned: 4850 - index * 100)
+                }
+                return Leaderboard(top: top, rank: 2150)
+            },
             scan: { _ in throw RouteError.unknownStatuette },
             verifyShare: { _, _ in throw RouteError.nothingToComplete }
         )
