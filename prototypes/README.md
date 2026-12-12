@@ -12,6 +12,6 @@ The white bar at the bottom of each page is the prototype's, not part of the des
 - **Dashboards**: the "Brand / Organiser" tabs in the header switch the dashboard. Key 1 simulates the stage scan, key 2 the gold completion and the verified share, key 0 resets.
 - **iOS screens**: press Scan in the phone, then key 1 to hold the stage statuette to it (keys 2 to 4 hold other tags). Key O opens the onboarding, key 0 resets.
 
-The data, names and numbers are placeholders, not the seed; where the plan changed afterwards (the statuette names, the number of statuettes), the tickets hold the answer (`bd show <id>`).
+The data, names and numbers are placeholders, not the seed; where the plan changed afterwards (the brand on stage, the statuette names, the number of statuettes), the tickets hold the answer (`bd show <id>`).
 
 The originals, with the options that were not chosen and the switchers between them, are on the branches `prototype/dashboards` and `prototype/ios-screens`.
