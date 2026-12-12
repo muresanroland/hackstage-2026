@@ -421,22 +421,11 @@ extension VerifyShareAnswer {
     )
 }
 
-// Previews: Vega, the stage statuette, before its gold Video share (the sample answer's statuette one step back).
-
-private let vega: MyStatuette = {
-    var statuette = VerifyShareAnswer.sample.statuette
-    statuette.tier = .silver
-    statuette.completed.removeLast()
-    statuette.next = NextChallenge(
-        tier: .gold, kind: .videoShare, title: "Your video with the astronaut",
-        line: "Take a selfie, get your video with the astronaut, and share it.", points: 500, video: "coca-cola-nibiru"
-    )
-    return statuette
-}()
+// Previews: Vega, the stage statuette, before its gold Video share.
 
 @MainActor private func challengePreview(_ step: VideoShare.Step) -> some View {
     let store = AttendeeStore.sample(onboarded: true)
-    return VideoShareChallenge(store: store, statuette: vega, step: step) { _ in }
+    return VideoShareChallenge(store: store, statuette: .sampleVega, step: step) { _ in }
         .task { try? await store.listen(attendeeId: "sample-attendee") }
         .tint(.huntPink)
         .preferredColorScheme(.dark)

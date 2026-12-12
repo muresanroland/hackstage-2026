@@ -94,6 +94,7 @@ final class StatuetteHuntTests: XCTestCase {
         XCTAssertEqual(store.hints["h7k2q9"], Position(x: 31, y: 65))
         XCTAssertEqual(store.attendee?.pointsEarned, 450)
         XCTAssertEqual(store.attendee?.claimed, 2)
+        XCTAssertEqual(store.statuettes.keys.sorted(), ["S001", "S002"])
         XCTAssertEqual(store.attendeeId, "sample-attendee")
         XCTAssertEqual(store.rewards.map(\.id), ["drink", "merch", "backstage"])
     }
@@ -153,6 +154,13 @@ final class StatuetteHuntTests: XCTestCase {
         )
         claimed.tier = nil
         XCTAssertEqual(unclaimedHints(hints, statuettes: [claimed.statuetteId: claimed]), hints)
+    }
+
+    func testTheSampleStatuettesAreTheContractSamples() throws {
+        let vega: ScanAnswer = try routeAnswer(sample("scan-offered-gold"), status: 200)
+        let orion: ScanAnswer = try routeAnswer(sample("scan-offered-nothing"), status: 200)
+        XCTAssertEqual(vega.statuette, .sampleVega)
+        XCTAssertEqual(orion.statuette, .sampleOrion)
     }
 
     func testThePreviewsVerifyShareAnswerIsTheContractSample() throws {

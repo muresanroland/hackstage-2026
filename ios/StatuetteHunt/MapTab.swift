@@ -210,22 +210,8 @@ private final class MapScrollView: UIScrollView, UIScrollViewDelegate {
 }
 
 #Preview("100 hints, two claimed") {
-    let vega = MyStatuette(
-        statuetteId: "S001", hintId: "h0", name: "Vega", brandId: "coca-cola", brandName: "Coca-Cola", tier: .silver,
-        completed: [],
-        next: NextChallenge(
-            tier: .gold, kind: .videoShare, title: "Your video with the astronaut",
-            line: "Take a selfie, get your video with the astronaut, and share it.", points: 500, video: "coca-cola-nibiru"
-        ),
-        position: Position(x: 31, y: 65), scans: 3
-    )
-    let orion = MyStatuette(
-        statuetteId: "S002", hintId: "h1", name: "Orion", brandId: "coca-cola", brandName: "Coca-Cola", tier: .bronze,
-        completed: [], next: nil, position: Position(x: 57, y: 33), scans: 1
-    )
-    let hints = Dictionary(uniqueKeysWithValues: (0..<100).map { i in
-        ("h\(i)", Position(x: 10 + Double(i * 37 % 76), y: 20 + Double(i * 61 % 76)))
-    })
-    return NavigationStack { MapTab(hints: hints, statuettes: ["S001": vega, "S002": orion]) }
+    let store = AttendeeStore.sample(onboarded: true)
+    return NavigationStack { MapTab(hints: store.hints, statuettes: store.statuettes) }
+        .task { try? await store.listen(attendeeId: "sample-attendee") }
         .preferredColorScheme(.dark)
 }
