@@ -17,13 +17,25 @@ enum HuntTab: String {
 }
 
 struct TabsView: View {
+    let store: AttendeeStore
     @State private var tab = HuntTab.map
+    /// The statuette screen opened by the last scan.
+    @State private var scanned: MyStatuette?
+    @State private var alert: String?
 
     var body: some View {
-        Text(tab.rawValue)
-            .font(.largeTitle.weight(.semibold))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+        // The bar sits below the stack, not in a safe area inset: a NavigationStack does not pass that inset on,
+        // so the ends of scrolling screens would stay hidden behind the bar.
+        VStack(spacing: 0) {
+            NavigationStack {
+                Text(tab.rawValue)
+                    .font(.largeTitle.weight(.semibold))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .navigationDestination(item: $scanned) { StatuetteScreen(statuette: $0, scanned: true) }
+            }
+            bar
+        }
+        .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) {}
     }
 
     private var bar: some View {
@@ -42,7 +54,10 @@ struct TabsView: View {
     }
 
     private func tabButton(_ item: HuntTab) -> some View {
-        Button { tab = item } label: {
+        Button {
+            tab = item
+            scanned = nil
+        } label: {
             VStack(spacing: 4) {
                 Image(systemName: item.symbol)
                     .symbolVariant(tab == item ? .fill : .none)
@@ -58,9 +73,19 @@ struct TabsView: View {
         .accessibilityAddTraits(tab == item ? .isSelected : [])
     }
 
-    /// Raised above the bar. It has no action yet: the scan ticket opens the NFC session from here.
+    /// Raised above the bar. Opens the NFC sheet over whatever tab is open; a cancelled or failed read just closes it.
     private var scanButton: some View {
-        Button {} label: {
+        Button {
+            Task {
+                do {
+                    if let statuette = try await scanStatuette(store) { scanned = statuette }
+                } catch RouteError.unknownStatuette {
+                    alert = "This is not a festival statuette"
+                } catch {
+                    alert = "Could not scan. Check your connection and try again."
+                }
+            }
+        } label: {
             VStack(spacing: 4) {
                 Text("NFC")
                     .font(.footnote.weight(.semibold))

@@ -1,3 +1,4 @@
+import CoreNFC
 import XCTest
 @testable import StatuetteHunt
 
@@ -93,6 +94,14 @@ final class StatuetteHuntTests: XCTestCase {
         XCTAssertEqual(store.hints["h7k2q9"], Position(x: 31, y: 65))
         XCTAssertEqual(store.attendee?.pointsEarned, 450)
         XCTAssertEqual(store.attendee?.claimed, 0)
+    }
+
+    func testTheStatuetteIdIsTheFirstTextRecord() throws {
+        let link = try XCTUnwrap(NFCNDEFPayload.wellKnownTypeURIPayload(string: "https://example.com"))
+        let text = try XCTUnwrap(NFCNDEFPayload.wellKnownTypeTextPayload(string: "S001", locale: Locale(identifier: "en")))
+        let other = try XCTUnwrap(NFCNDEFPayload.wellKnownTypeTextPayload(string: "S002", locale: Locale(identifier: "en")))
+        XCTAssertEqual(statuetteId(in: NFCNDEFMessage(records: [link, text, other])), "S001")
+        XCTAssertNil(statuetteId(in: NFCNDEFMessage(records: [link])))
     }
 
     private func sample(_ name: String) throws -> Data {
