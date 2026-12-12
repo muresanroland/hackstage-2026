@@ -1,0 +1,25 @@
+{
+  "statuette": {
+    "statuetteId": "S001",
+    "hintId": "h7k2q9",
+    "name": "Vega",
+    "brandId": "coca-cola",
+    "brandName": "Coca-Cola",
+    "tier": "silver",
+    "completed": [
+      { "tier": "bronze", "kind": "Photo", "title": "Photo with the astronaut", "video": null, "at": "2026-12-12T14:05:00.000Z" },
+      { "tier": "silver", "kind": "Quiz", "title": "Coca-Cola quiz", "video": null, "at": "2026-12-12T15:20:00.000Z" }
+    ],
+    "next": {
+      "tier": "gold",
+      "kind": "Video share",
+      "title": "Your video with the astronaut",
+      "line": "Take a selfie, get your video with the astronaut, and share it.",
+      "points": 500,
+      "video": "coca-cola-nibiru"
+    },
+    "position": { "x": 31, "y": 65 },
+    "scans": 3
+  },
+  "offered": "gold"
+}
