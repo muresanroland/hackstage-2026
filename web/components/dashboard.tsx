@@ -4,13 +4,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { TIERS, type Position, type Tier } from "@/contract/types";
+import { AGE_BANDS, TIERS, type Counter, type Position, type Tier } from "@/contract/types";
 
 export const fmt = (n: number) => n.toLocaleString("en-US");
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** How many times the value has changed since the first render. */
-function useChanges(value: number) {
+export function useChanges(value: number) {
   const [seen, setSeen] = useState(value);
   const [changes, setChanges] = useState(0);
   if (value !== seen) {
@@ -50,13 +50,13 @@ export function TierName({ tier }: { tier: Tier }) {
   );
 }
 
-/** Horizontal bars, each scaled to the largest; "hot" makes a bar pink. */
-export function Bars({ rows }: { rows: { label: ReactNode; value: number; hot?: boolean }[] }) {
+/** Horizontal bars, each scaled to the largest; "hot" makes a bar pink. Give rows an id when their order can change. */
+export function Bars({ rows }: { rows: { id?: string; label: ReactNode; value: number; hot?: boolean }[] }) {
   const max = Math.max(1, ...rows.map((row) => row.value));
   return (
     <div className="bars" style={{ flexGrow: rows.length }}>
       {rows.map((row, i) => (
-        <div className="bar" key={i}>
+        <div className="bar" key={row.id ?? i}>
           <span>{row.label}</span>
           <span className="tr">
             <i className={row.hot ? "hot" : undefined} style={{ width: `${(row.value / max) * 100}%` }} />
@@ -68,9 +68,10 @@ export function Bars({ rows }: { rows: { label: ReactNode; value: number; hot?: 
   );
 }
 
-export type Spot = { id: string; name: string; position: Position; scans: number };
+/** quiet: the glow only, without the scan count and the name. */
+export type Spot = { id: string; name: string; position: Position; scans: number; quiet?: boolean };
 
-/** The festival map with each statuette's glow, stronger with more scans, and its scan count. */
+/** The festival map with each statuette's glow, stronger with more scans, and its scan count unless quiet. */
 export function FestivalMap({ spots }: { spots: Spot[] }) {
   const max = Math.max(1, ...spots.map((spot) => spot.scans));
   return (
@@ -102,10 +103,60 @@ function MapSpot({ spot, strength: t }: { spot: Spot; strength: number }) {
         }}
       />
       <u />
-      <span>
-        <b>{fmt(spot.scans)}</b>
-        {spot.name}
-      </span>
+      {!spot.quiet && (
+        <span>
+          <b>{fmt(spot.scans)}</b>
+          {spot.name}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The four big numbers: scans, unique visitors, completions with the gold count, shared videos. */
+export function Hero({ counter, scansNote, videosNote }: { counter: Counter; scansNote: string; videosNote: string }) {
+  return (
+    <div className="hero">
+      <div className="kpi">
+        <span>Scans</span>
+        <Num value={counter.scans} />
+        <em>{scansNote}</em>
+      </div>
+      <div className="kpi">
+        <span>Unique visitors</span>
+        <Num value={counter.uniqueVisitors} />
+        <em>attendees who scanned at least once</em>
+      </div>
+      <div className="kpi">
+        <span>Completions</span>
+        <Num value={TIERS.reduce((total, tier) => total + counter.completions[tier], 0)} />
+        <em>
+          <Track n={3} />
+          <Num value={counter.completions.gold} /> at gold
+        </em>
+      </div>
+      <div className="kpi">
+        <span>Shared videos</span>
+        <Num value={counter.sharedVideos} />
+        <em>{videosNote}</em>
+      </div>
+    </div>
+  );
+}
+
+/** The card with unique visitors by age band and completions by tier. */
+export function AgeBandsAndTiers({ counter }: { counter: Counter }) {
+  return (
+    <div className="card">
+      <h2>Unique visitors by age band</h2>
+      <Bars rows={AGE_BANDS.map((band) => ({ label: band, value: counter.visitorsByAgeBand[band] }))} />
+      <h2>Completions by tier</h2>
+      <Bars
+        rows={TIERS.map((tier, i) => ({
+          label: <><TierName tier={tier} />{i ? "" : " (claims)"}</>,
+          value: counter.completions[tier],
+        }))}
+      />
     </div>
   );
 }
