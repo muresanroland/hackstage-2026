@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE - brand and organiser dashboards</title>
+<!--
+PROTOTYPE, throwaway. Not production code. Open this file in a browser.
+Question (hackstage-2026-afr.11): what do the brand dashboard and the organiser dashboard show,
+and how are they laid out so the live scan on stage visibly lands?
+This is the chosen layout only (2026-12-12): the scoreboard, the numbers lead, for both dashboards, plus the map card
+opening into a large modal with zoom and drag. One Next.js app, role by address (?role=brand|organiser here), no login.
+"Unique visitors" stays the name of the second number. The answer is on the ticket.
+The two layouts that were not chosen are in the original, on the branch prototype/dashboards.
+Fake data, in memory only. The bottom bar is the prototype's, not part of the design.
+The site drawing is ported from https://claude.ai/artifact/44XB57mXqJDG78XZbXv3WB (base layer only).
+-->
+<style>
+:root{--bg:#120a1c;--panel:#1b1128;--panel2:#241735;--line:#36264c;--ink:#f7effc;--mute:#bba9cf;--pink:#ff4fb0;--aqua:#4ff0d2;--bronze:#c8793a;--silver:#c9d1dc;--gold:#ffd24a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,sans-serif;padding:0 0 150px}
+h1,h2,h3,p{margin:0}
+.top{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line)}
+.top h1{font-size:20px;letter-spacing:-.01em}
+.top h1 small{color:var(--mute);font-weight:500;font-size:14px;margin-left:8px}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-left:auto}
+.tabs a{padding:8px 14px;color:var(--mute);text-decoration:none}
+.tabs a.on{background:var(--ink);color:var(--bg);font-weight:600}
+.live{color:var(--aqua);font-size:13px}.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--aqua);margin-right:6px}
+.page{padding:20px 24px;display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-size:14px;font-weight:600;color:var(--mute);margin-bottom:10px}
+.kpi span{display:block;color:var(--mute);font-size:13px}
+.kpi em{font-style:normal;color:var(--mute);font-size:13px;display:block}
+.num{display:inline-block;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;border-radius:8px;padding:0 4px;margin-left:-4px}
+.flash{animation:flash 2.4s ease-out}
+@keyframes flash{0%,35%{background:var(--aqua);color:#06231d;transform:scale(1.18)}100%{background:transparent;transform:scale(1)}}
+.map{position:relative;aspect-ratio:930/740;container-type:inline-size;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.map img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.st{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center}
+.st i{grid-area:1/1;border-radius:50%;mix-blend-mode:screen}
+.st u{grid-area:1/1;width:1.3cqw;height:1.3cqw;min-width:6px;min-height:6px;border-radius:50%;background:#fff;border:2px solid var(--bg)}
+.st span{position:absolute;left:50%;top:calc(50% + 1.4cqw);transform:translateX(-50%);white-space:nowrap;text-align:center;font-size:clamp(10px,1.5cqw,15px);line-height:1.15;text-shadow:0 0 4px #120a1c,0 0 4px #120a1c,0 0 4px #120a1c}
+.st span b{display:block;font-size:clamp(12px,2.1cqw,22px);font-variant-numeric:tabular-nums;border-radius:6px;padding:0 4px}
+.st.flash{animation:none}.st.flash i{animation:pulse 2.4s ease-out}.st.flash b{animation:flash 2.4s ease-out}
+@keyframes pulse{0%{transform:scale(2.2);filter:brightness(1.8)}100%{transform:scale(1)}}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;align-items:center;gap:10px;font-size:14px}
+.bar .tr{height:10px;border-radius:5px;background:#2a1d3d;overflow:hidden}.bar .tr i{display:block;height:100%;border-radius:5px;background:var(--pink)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mute);font-weight:500;font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid #2a1d3d;font-variant-numeric:tabular-nums}
+tr.flash{animation:none}tr.flash td{animation:rowflash 2.4s ease-out}@keyframes rowflash{0%,35%{background:rgba(79,240,210,.35)}100%{background:transparent}}
+.tier{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;color:#1a0f08}
+.tier.bronze{background:var(--bronze)}.tier.silver{background:var(--silver)}.tier.gold{background:var(--gold)}.tier.off{background:none;border:1px dashed #5a4478;color:var(--mute)}
+button.ctl,select.ctl{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+button.ctl.pri{background:var(--pink);border-color:var(--pink);color:#1a0a16;font-weight:600}
+.note{color:var(--mute);font-size:12.5px}
+.ctlrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #2a1d3d;flex-wrap:wrap}.ctlrow:last-child{border:0}.ctlrow b{flex:1 1 12em}
+
+/* scoreboard: the numbers lead */
+.hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.hero .kpi{padding:18px 22px;border-right:1px solid var(--line);background:var(--panel)}.hero .kpi:last-child{border:0}
+.hero .num{font-size:clamp(44px,6.2vw,96px);line-height:1.05}.hero span{font-size:16px}
+.three{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.funnel .bar{grid-template-columns:9.5em minmax(0,1fr) 4.5em}
+
+/* map modal: zoom and drag on the image, no map library */
+.map[data-map]{cursor:zoom-in}
+.map .open{position:absolute;right:1.2cqw;top:1.2cqw;z-index:2;font:inherit;font-size:12.5px;color:var(--ink);background:rgba(18,10,28,.85);border:1px solid #5a4478;border-radius:8px;padding:4px 9px;cursor:zoom-in}
+#modal{position:fixed;inset:20px 20px 150px;z-index:8;background:var(--panel);border:1px solid #5a4478;border-radius:16px;box-shadow:0 20px 80px #000,0 0 0 100vmax rgba(8,4,14,.7);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+#modal[hidden]{display:none}
+#modal .mhead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+#modal .mhead b{font-size:16px}#modal .mhead .note{margin-right:auto}
+#mview{position:relative;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;background:#0d0715}
+#mview.drag{cursor:grabbing}
+#minner{position:absolute;left:0;top:0;transform-origin:0 0}
+#minner .map{border:0;border-radius:0}
+#minner .st span{top:calc(50% + 1.4cqw/var(--k,1));transform:translateX(-50%) scale(calc(1/var(--k,1)));transform-origin:50% 0}
+#minner .st u{transform:scale(calc(1/var(--k,1)))}
+
+/* prototype bar: not part of the design */
+#proto{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(1100px,96vw);background:#fff;color:#111;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.6);padding:10px 14px;font:13px/1.4 ui-monospace,Menlo,monospace;z-index:9;display:grid;gap:8px}
+#proto .r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#proto button{font:inherit;border:1px solid #111;background:#fff;border-radius:8px;padding:5px 10px;cursor:pointer}
+#proto button.go{background:#111;color:#fff}
+#proto pre{margin:0;white-space:pre-wrap;color:#333;max-height:5.6em;overflow:auto}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal" hidden>
+  <div class="mhead"><b id="mtitle"></b><span class="note">Scroll or pinch to zoom, double-click to zoom in, drag to move</span><button class="ctl" id="zin">+</button><button class="ctl" id="zout">&minus;</button><button class="ctl" id="zfit">Fit</button><button class="ctl" id="mclose">Close (Esc)</button></div>
+  <div id="mview"><div id="minner"></div></div>
+</div>
+<div id="proto">
+  <div class="r">
+    <span>Simulate:</span>
+    <button class="go" id="simScan" title="Key 1">1 &middot; Stage scan</button>
+    <button class="go" id="simDone" title="Key 2">2 &middot; Completion + share</button>
+    <button id="simReset" title="Key 0">Reset</button>
+  </div>
+  <pre id="state"></pre>
+</div>
+<script>
+/* ---------- site drawing, ported from the artifact's base layer, rendered once to an image ---------- */
+const W=930,H=740;
+const N={gNW:[98,165],a1:[125,200],a2:[200,190],a3:[300,176],a4:[420,188],a5:[520,205],a6:[620,215],a7:[700,250],
+w1:[130,255],w2:[128,345],w3:[118,470],w4:[128,615],w5:[200,688],s1:[330,690],s2:[472,690],s3:[620,690],s4:[738,672],gSE:[762,658],
+e1:[724,295],e2:[724,387],e3:[724,500],e4:[724,600],c1:[228,252],c2:[288,250],c3:[318,305],c4:[218,338],c5:[268,372],c6:[392,258],
+c7:[452,300],c8:[530,248],c9:[548,345],c10:[560,410],c11:[640,272],c12:[652,360],c13:[602,470],c14:[520,468],c15:[472,552],
+c16:[405,470],c17:[292,470],c18:[230,565],c19:[635,560],c20:[362,412]};
+const E='gNW-a1 a1-a2 a2-a3 a3-a4 a4-a5 a5-a6 a6-a7 a7-e1 a7-c11 a1-w1 w1-w2 w2-w3 w3-w4 w4-w5 w5-s1 s1-s2 s2-s3 s3-s4 s4-gSE s4-e4 e1-e2 e2-e3 e3-e4 w1-c1 a2-c1 c1-c2 a3-c2 c2-c3 c1-c4 c4-c5 c3-c5 c3-c6 a4-c6 c6-c7 c7-c8 a5-c8 c7-c9 c8-c9 c8-c11 c9-c10 c9-c12 c11-c12 c12-e2 c10-c12 c10-c13 c10-c14 c13-e3 c13-c19 c14-c15 c14-c16 c15-s2 c16-c20 c20-c3 c17-c20 c17-c18 c18-w3 c18-w4 c18-s1 c16-c17 c19-e4 c19-s3 c15-c19 c4-w2 c5-c20 e1-c11'.split(' ').map(s=>s.split('-'));
+const SITE=[[85,190],[140,148],[300,160],[450,168],[560,192],[690,198],[770,232],[800,262],[800,690],[772,712],[100,712],[82,690]];
+const LB=[['Camping',280,123,1],['Berăria',178,324,1],['Fun park',286,250,0],['Courts',379,334,0],['Food corner',532,216,1],['Piațeta',560,411,0],['The Fool',604,514,0],['Central Stage',690,204,1],['Hype Play',637,632,0],['Nibiru Arena',473,671,1],['Planet lawn',238,548,0],['Main gate',132,182,1],['Gate',758,682,0],['Costinești',440,727,0],['Promenade',752,560,1,90],['Black Sea',884,380,1,90],['Railway to Constanța',33,470,0,-90],['Parking, buses, DN39',17,250,0,-90],['Zipline',356,404,0]];
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function line(g,x1,y1,x2,y2){g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+function drawSite(){
+  const cv=document.createElement('canvas');cv.width=W*3;cv.height=H*3;const g=cv.getContext('2d');g.scale(3,3);
+  const Z='#271a3a',ZS='#3e2c58';
+  const zone=(x,y,w,h,r)=>{g.fillStyle=Z;rr(g,x,y,w,h,r);g.fill();g.strokeStyle=ZS;g.lineWidth=1;g.stroke()};
+  g.fillStyle='#120a1c';g.fillRect(0,0,W,H);g.fillStyle='#170e23';g.fillRect(54,712,742,28);
+  g.fillStyle='#0d0715';g.fillRect(0,0,54,H);
+  g.strokeStyle='#2f2342';g.lineWidth=7;g.setLineDash([1.5,4]);line(g,48,0,48,H);g.setLineDash([]);
+  g.strokeStyle='#5a4874';g.lineWidth=1;line(g,45,0,45,H);line(g,51,0,51,H);
+  g.fillStyle='#211828';g.fillRect(796,0,W-796,H);
+  const sg=g.createLinearGradient(824,0,W,0);sg.addColorStop(0,'#14365a');sg.addColorStop(1,'#0a1b30');g.fillStyle=sg;
+  g.beginPath();g.moveTo(838,0);g.bezierCurveTo(826,160,846,300,830,420);g.bezierCurveTo(820,520,842,640,834,H);g.lineTo(W,H);g.lineTo(W,0);g.closePath();g.fill();
+  g.strokeStyle='rgba(143,211,255,.16)';g.lineWidth=1;
+  for(let i=1;i<7;i++){const x0=838+i*13;g.beginPath();g.moveTo(x0,0);g.bezierCurveTo(x0-12,160,x0+8,300,x0-8,420);g.bezierCurveTo(x0-18,520,x0+4,640,x0-4,H);g.stroke()}
+  g.fillStyle='#1a1127';rr(g,130,22,300,108,12);g.fill();g.strokeStyle='#33244a';g.stroke();
+  g.fillStyle='#3a2a52';for(let r=0;r<4;r++)for(let c=0;c<13;c++){const x=150+c*21+(r%2)*9,y=34+r*19;g.beginPath();g.moveTo(x,y);g.lineTo(x+7,y+11);g.lineTo(x-7,y+11);g.closePath();g.fill()}
+  g.fillStyle='#1b1128';g.beginPath();SITE.forEach((q,i)=>{if(i)g.lineTo(q[0],q[1]);else g.moveTo(q[0],q[1])});g.closePath();g.fill();g.strokeStyle='#3b2a54';g.lineWidth=1.5;g.stroke();
+  g.fillStyle='#13241f';rr(g,96,392,282,300,40);g.fill();g.beginPath();g.arc(560,410,50,0,7);g.fill();g.beginPath();g.ellipse(652,288,44,26,-.4,0,7);g.fill();
+  g.lineCap='round';g.lineJoin='round';g.strokeStyle='#2d2042';
+  for(const [a,b] of E){g.lineWidth=(a[0]==='e'&&b[0]==='e')?16:9;line(g,N[a][0],N[a][1],N[b][0],N[b][1])}
+  g.lineCap='butt';
+  zone(134,248,88,62,8);g.fillStyle='#3d2b55';for(let r=0;r<3;r++)for(let c=0;c<5;c++){g.beginPath();g.arc(150+c*14,262+r*16,3,0,7);g.fill()}
+  g.fillStyle=Z;g.beginPath();g.arc(286,210,27,0,7);g.fill();g.strokeStyle=ZS;g.stroke();g.strokeStyle='#4b3768';for(let i=0;i<8;i++){const an=i*.785;line(g,286,210,286+Math.cos(an)*22,210+Math.sin(an)*22)}
+  g.fillStyle='#1c2a3a';rr(g,350,292,58,30,3);g.fill();g.strokeStyle='#33465c';g.stroke();line(g,379,292,379,322);
+  zone(462,226,140,30,6);g.fillStyle='#3d2b55';for(let i=0;i<9;i++)g.fillRect(470+i*15,232,9,7);
+  g.strokeStyle=Z;g.lineWidth=24;g.beginPath();g.arc(560,410,76,-2.75,-.4);g.stroke();
+  g.fillStyle='#2b1d40';g.beginPath();g.arc(560,410,24,0,7);g.fill();
+  zone(584,472,40,28,6);zone(754,294,34,34,4);zone(92,322,44,40,6);
+  g.fillStyle='#bba9cf';g.fillRect(111,333,6,18);g.fillRect(105,339,18,6);
+  g.save();g.translate(708,236);g.rotate(-.45);g.fillStyle='#4b2b66';rr(g,-38,-12,76,24,4);g.fill();g.restore();
+  zone(602,556,70,62,10);g.fillStyle='#3d2b55';for(let r=0;r<4;r++)for(let c=0;c<5;c++)if((r+c)%2)g.fillRect(610+c*11,566+r*11,11,11);
+  g.fillStyle=Z;g.beginPath();g.moveTo(473,642);g.arc(473,642,86,Math.PI*1.12,Math.PI*1.88);g.closePath();g.fill();g.strokeStyle=ZS;g.lineWidth=1;g.stroke();
+  g.fillStyle='#4b2b66';rr(g,428,632,90,20,4);g.fill();g.fillStyle='#33224a';rr(g,394,560,18,26,3);g.fill();rr(g,534,560,18,26,3);g.fill();
+  for(const [x,y,r,c] of [[248,468,10,'#3b2a52'],[302,444,8,'#4a2f3f'],[332,500,12,'#2f3a55'],[268,522,9,'#4a3a2a'],[226,430,7,'#3b2a52'],[196,500,6,'#2f3a55']]){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+  g.strokeStyle='#6a5488';g.lineWidth=1;g.setLineDash([3,3]);line(g,313,357,393,431);g.setLineDash([]);
+  for(const l of LB){g.save();g.translate(l[1],l[2]);if(l[4])g.rotate(l[4]*Math.PI/180);g.font=`${l[3]?600:500} ${l[3]?12:11}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3.5;g.strokeStyle='rgba(18,10,28,.92)';g.strokeText(l[0],0,0);g.fillStyle=l[3]?'#8f7ea6':'#6f5f86';g.fillText(l[0],0,0);g.restore()}
+  return cv.toDataURL('image/png');
+}
+const SITE_IMG=drawSite();
+
+/* ---------- fake data (placeholder brands; the seed decides the real ones) ---------- */
+const BRANDS={redbull:'Red Bull',lidl:'Lidl',emag:'eMAG',coca:'Coca-Cola',bt:'BT',oppo:'OPPO',ursus:'Ursus',org:'Organiser (unallocated)'};
+const ME='redbull', STAGE='S03';
+const AGE=[['18-24',.38],['25-34',.34],['35-44',.19],['45+',.09]];
+const TIERS=['bronze','silver','gold'];
+let S,vids,F=new Set(),log;
+function reset(){
+  S=[['S01','Fun park','lidl',300,176,412,2,['Quiz','Photo','Try-out']],['S02','Piațeta','emag',560,410,655,2,['Quiz','Video share','Photo']],
+     ['S03','Planet lawn','redbull',290,480,388,3,['Quiz','Photo','Video share']],['S04','Promenade','redbull',724,500,529,1,['Photo','Try-out','Video share']],
+     ['S05','Food corner','coca',532,248,731,3,['Photo','Quiz','Video share']],['S06','Berăria','bt',178,290,298,1,['Try-out','Quiz','Photo']],
+     ['S07','Central Stage','oppo',640,272,804,2,['Photo','Video share','Quiz']],['S08','Nibiru Arena','ursus',472,600,1203,3,['Quiz','Try-out','Video share']],
+     ['S09','Hype Play','ursus',637,587,367,1,['Try-out','Photo','Quiz']],['S10','South lawn','org',128,615,241,1,['Quiz','Photo','Try-out']],
+     ['S11','Courts','org',392,300,190,2,['Try-out','Quiz','Photo']]
+  ].map(([id,name,brand,x,y,scans,rel,kinds])=>{const uniq=Math.round(scans*.62),b=Math.round(uniq*.7),s=rel>1?Math.round(b*.4):0,g=rel>2?Math.round(s*.3):0;return{id,name,brand,x,y,scans,rel,kinds,uniq,c:[b,s,g]}});
+  vids=[['Planet lawn','gold','21:38','18-24'],['Planet lawn','gold','21:31','25-34'],['Planet lawn','gold','21:24','18-24'],['Planet lawn','gold','21:09','35-44'],['Planet lawn','gold','20:52','25-34']];
+  F=new Set();log='Nothing simulated yet. Press 1 (the stage scan), then 2 (the gold completion and the verified share).';
+}
+const fmt=n=>n.toLocaleString('en');
+const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
+function stats(list,uniqFactor){
+  const scans=sum(list,s=>s.scans),claims=sum(list,s=>s.c[0]),tier=[0,1,2].map(i=>sum(list,s=>s.c[i])),comp=tier[0]+tier[1]+tier[2];
+  const shares=sum(list,s=>sum([0,1,2],i=>s.kinds[i]==='Video share'?s.c[i]:0));
+  return{scans,uniq:Math.round(sum(list,s=>s.uniq)*uniqFactor),claims,tier,comp,shares,points:tier[0]*100+tier[1]*250+tier[2]*500};
+}
+const mine=()=>S.filter(s=>s.brand===ME);
+
+/* ---------- shared pieces ---------- */
+const num=(k,v)=>`<b class="num ${F.has(k)?'flash':''}">${fmt(v)}</b>`;
+const kpi=(label,k,v,sub='')=>`<div class="kpi"><span>${label}</span>${num(k,v)}${sub?`<em>${sub}</em>`:''}</div>`;
+function heat(t){const st=[[0,[122,30,160]],[.5,[255,80,176]],[1,[255,244,250]]];const j=t<.5?0:1,a=st[j],b=st[j+1],f=(t-a[0])/(b[0]-a[0]);return'rgb('+a[1].map((v,i)=>Math.round(v+(b[1][i]-v)*f)).join(',')+')'}
+function map(list,label,which){
+  const mx=Math.max(...S.map(s=>s.scans));
+  return`<div class="map" ${which?`data-map="${which}"`:''}><img src="${SITE_IMG}" alt="Nibiru site" draggable="false">${which?'<button class="open">Open map</button>':''}${list.map(s=>{const t=s.scans/mx,d=7+15*t;
+    return`<div class="st ${F.has(s.id)?'flash':''}" style="left:${s.x/W*100}%;top:${s.y/H*100}%"><i style="width:${d}cqw;height:${d}cqw;background:radial-gradient(circle,${heat(t)} 0%,${heat(t*.55)} 38%,transparent 70%);opacity:${.55+.45*t}"></i><u></u><span><b>${fmt(s.scans)}</b>${label(s)}</span></div>`}).join('')}</div>`;
+}
+function bars(rows,color){const mx=Math.max(1,...rows.map(r=>r[1]));return`<div class="bars">${rows.map(([l,v,k,c])=>`<div class="bar"><span>${l}</span><span class="tr"><i style="width:${v/mx*100}%;background:${c||color||'var(--pink)'}"></i></span><span class="v ${F.has(k)?'flash':''}">${fmt(v)}</span></div>`).join('')}</div>`}
+const tierBars=st=>bars(TIERS.map((t,i)=>[t[0].toUpperCase()+t.slice(1)+(i?'':' (claims)'),st.tier[i],i===2?'gold':'','var(--'+t+')']));
+const ageBars=st=>bars(AGE.map(([l,f])=>[l,Math.round(st.uniq*f)]),'var(--aqua)');
+const brandBars=()=>bars(Object.keys(BRANDS).map(b=>[BRANDS[b],sum(S.filter(s=>s.brand===b),s=>s.scans),'b:'+b]).sort((a,b)=>b[1]-a[1]));
+const tierPill=(t,on=true)=>`<span class="tier ${on?t:'off'}">${t}</span>`;
+const videos=()=>`<table><tr><th>Statuette</th><th>Tier</th><th>Shared at</th><th>Age band</th></tr>${vids.slice(0,6).map((v,i)=>`<tr class="${i===0&&F.has('v0')?'flash':''}"><td>${v[0]}</td><td>${tierPill(v[1])}</td><td>${v[2]}</td><td>${v[3]}</td></tr>`).join('')}</table>`;
+const controls=()=>mine().map(s=>`<div class="ctlrow"><b>${s.name}</b><span>${TIERS.map((t,i)=>tierPill(t,i<s.rel)).join(' ')}</span>${s.rel<3?`<button class="ctl pri">Release ${TIERS[s.rel]}</button>`:'<span class="note">every tier released</span>'}</div>`).join('')
+  +`<div class="ctlrow"><b>Boost</b><span class="note">+100 points per completion on your statuettes, for one hour. Attendees are notified.</span><button class="ctl pri">Start a boost</button></div><p class="note">Static in the demo: the buttons do nothing real.</p>`;
+const statTable=()=>`<table><tr><th>Statuette</th><th>Allocated to</th><th>Released</th><th>Current challenges</th><th>Scans</th><th>Completions</th></tr>${S.map(s=>`<tr class="${F.has('t:'+s.id)?'flash':''}"><td>${s.name}</td><td><select class="ctl">${Object.keys(BRANDS).map(b=>`<option ${b===s.brand?'selected':''}>${BRANDS[b]}</option>`).join('')}</select></td><td>${TIERS.map((t,i)=>tierPill(t,i<s.rel)).join(' ')}</td><td>${s.kinds.slice(0,s.rel).join(', ')}</td><td>${fmt(s.scans)}</td><td>${fmt(s.c[0]+s.c[1]+s.c[2])}</td></tr>`).join('')}</table><p class="note" style="margin-top:8px">Allocation is static in the demo. "Organiser (unallocated)" statuettes are run by the organiser.</p>`;
+const header=(sub,role)=>`<div class="top"><h1>Nibiru Hunt<small>${sub}</small></h1><span class="live">Live</span><span class="tabs"><a href="#" data-role="brand" class="${role==='brand'?'on':''}">Brand: ${BRANDS[ME]}</a><a href="#" data-role="organiser" class="${role==='organiser'?'on':''}">Organiser</a></span></div>`;
+const short=s=>BRANDS[s.brand].replace(' (unallocated)','');
+
+/* ---------- the dashboard: scoreboard, the numbers lead ---------- */
+function Dashboard(role){
+  const br=role==='brand',list=br?mine():S,st=stats(list,br?.85:.52);
+  return`<div>${header(br?'Brand dashboard':'Organiser dashboard',role)}<div class="page">
+  <div class="hero">${kpi('Scans','scans',st.scans,br?'at your 2 statuettes':'at all 11 statuettes')}${kpi('Unique visitors','uniq',st.uniq,'attendees who scanned at least once')}${kpi('Completions','comp',st.comp,`<span style="color:var(--gold);display:inline">${fmt(st.tier[2])} at gold</span>`)}${kpi('Shared videos','shares',st.shares,br?'with your brand in them':'across all brands')}</div>
+  <div class="three">
+    ${br?`<div class="card funnel"><h2>From scan to shared video</h2>${bars([['Scans',st.scans,'scans'],['Unique visitors',st.uniq],['Claims (bronze)',st.tier[0],'','var(--bronze)'],['Silver',st.tier[1],'','var(--silver)'],['Gold',st.tier[2],'gold','var(--gold)'],['Shared videos',st.shares,'shares','var(--aqua)']])}<p class="note" style="margin-top:10px">Points given out: ${num('points',st.points)} &nbsp; Redemptions of your rewards: <b>64</b></p></div>`
+        :`<div class="card"><h2>Scans by brand</h2>${brandBars()}<p class="note" style="margin-top:10px">Points given out: ${num('points',st.points)}</p></div>`}
+    <div class="card"><h2>Unique visitors by age band</h2>${ageBars(st)}<h2 style="margin-top:16px">Completions by tier</h2>${tierBars(st)}</div>
+    <div class="card"><h2>${br?'Where your scans happen':'Scan heat'}</h2>${map(list,s=>br?s.name:short(s),br?'brand':'all')}</div>
+  </div>
+  ${br?`<div class="three" style="grid-template-columns:1.2fr 1fr"><div class="card"><h2>Shared videos with ${BRANDS[ME]}</h2>${videos()}</div><div class="card"><h2>Releases and boost</h2>${controls()}</div></div>`
+      :`<div class="card"><h2>Statuettes, allocation and current challenges</h2>${statTable()}</div>`}
+  </div></div>`;
+}
+/* ---------- role, simulation, state ---------- */
+const q=()=>new URLSearchParams(location.search);
+const role=()=>q().get('role')==='organiser'?'organiser':'brand';
+function go(p){const u=q();for(const k in p)u.set(k,p[k]);history.replaceState(null,'','?'+u);F=new Set();render()}
+function render(){
+  document.getElementById('app').innerHTML=Dashboard(role());
+  const st=S.find(s=>s.id===STAGE),b=stats(mine(),.85),o=stats(S,.52);
+  document.getElementById('state').textContent=`${log}\nstage statuette "${st.name}" (${BRANDS[st.brand]}): scans ${st.scans}, bronze/silver/gold ${st.c.join('/')}\nbrand: scans ${b.scans}, unique ${b.uniq}, completions ${b.comp}, shares ${b.shares}, points ${b.points}   organiser: scans ${o.scans}, completions ${o.comp}, shares ${o.shares}, points ${o.points}`;
+  const m=$('modal');m.hidden=!modal;
+  if(modal){$('mtitle').textContent=modal==='brand'?`${BRANDS[ME]}: scans at your statuettes`:'Organiser: scans at every statuette';$('minner').innerHTML=map(modal==='brand'?mine():S,modal==='brand'?s=>s.name:short);apply()}
+  F=new Set();
+}
+/* map modal */
+const $=id=>document.getElementById(id);
+let modal=null,view={x:0,y:0,k:1};
+function apply(anim){const m=$('minner'),v=$('mview'),w=parseFloat(m.style.width)*view.k,h=w*H/W,vw=v.clientWidth,vh=v.clientHeight;
+  view.x=w<=vw?(vw-w)/2:Math.min(0,Math.max(vw-w,view.x));view.y=h<=vh?(vh-h)/2:Math.min(0,Math.max(vh-h,view.y)); /* the map never leaves the screen */
+  m.style.transition=anim?'transform .25s ease':'none';m.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.k})`;m.style.setProperty('--k',view.k)}
+function fit(){const v=$('mview'),w=Math.min(v.clientWidth,v.clientHeight*W/H);$('minner').style.width=w+'px';view={k:1,x:(v.clientWidth-w)/2,y:(v.clientHeight-w*H/W)/2};apply()}
+function zoomAt(cx,cy,f,anim){const k=Math.min(10,Math.max(1,view.k*f));f=k/view.k;view.x=cx-(cx-view.x)*f;view.y=cy-(cy-view.y)*f;view.k=k;apply(anim)}
+const zoomMid=f=>{const v=$('mview');zoomAt(v.clientWidth/2,v.clientHeight/2,f,true)};
+function openMap(which){modal=which;render();fit()}
+function closeMap(){modal=null;render()}
+$('zin').onclick=()=>zoomMid(1.6);$('zout').onclick=()=>zoomMid(1/1.6);$('zfit').onclick=fit;$('mclose').onclick=closeMap;
+$('mview').addEventListener('wheel',e=>{e.preventDefault();const r=$('mview').getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*(e.ctrlKey?.012:.0018)))},{passive:false}); /* proportional: smooth on a trackpad, pinch arrives as ctrl+wheel */
+$('mview').addEventListener('dblclick',e=>{const r=$('mview').getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,e.shiftKey?.5:2,true)});
+$('mview').addEventListener('pointerdown',e=>{const v=$('mview');v.setPointerCapture(e.pointerId);v.classList.add('drag');let px=e.clientX,py=e.clientY;
+  const mv=ev=>{view.x+=ev.clientX-px;view.y+=ev.clientY-py;px=ev.clientX;py=ev.clientY;apply()},up=()=>{v.classList.remove('drag');v.removeEventListener('pointermove',mv);v.removeEventListener('pointerup',up)};
+  v.addEventListener('pointermove',mv);v.addEventListener('pointerup',up)});
+addEventListener('resize',()=>{if(modal&&!q().get('z'))fit()}); /* ?z= is a screenshot hook: headless capture fires a resize */
+function simScan(){S.find(s=>s.id===STAGE).scans++;F=new Set(['scans',STAGE,'b:'+ME,'t:'+STAGE]);log='STAGE SCAN: scans +1 on Planet lawn (tier offered: gold). Unique visitors do NOT move: the demo attendee had already scanned this statuette.';render()}
+function simDone(){S.find(s=>s.id===STAGE).c[2]++;vids.unshift(['Planet lawn','gold','now','25-34']);F=new Set(['comp','gold','shares','points','v0','t:'+STAGE]);log='COMPLETION + SHARE: gold completions +1, shared videos +1 (new row), points given out +500. Claims do not move: no claim happens on stage.';render()}
+document.getElementById('simScan').onclick=simScan;
+document.getElementById('simDone').onclick=simDone;
+document.getElementById('simReset').onclick=()=>{reset();render()};
+document.addEventListener('click',e=>{const mp=e.target.closest('[data-map]');if(mp)return openMap(mp.dataset.map);const a=e.target.closest('[data-role]');if(a){e.preventDefault();go({role:a.dataset.role})}});
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,[contenteditable]'))return;
+  if(e.key==='Escape'&&modal)closeMap();
+  if(e.key==='1')simScan();if(e.key==='2')simDone();if(e.key==='0'){reset();render()}});
+reset();render();
+if(['brand','all'].includes(q().get('map'))){openMap(q().get('map'));if(q().get('z'))setTimeout(()=>{const v=$('mview');zoomAt(v.clientWidth*.45,v.clientHeight*.7,+q().get('z'))},400)}
+</script>
+</body>
+</html>
