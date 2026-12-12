@@ -117,3 +117,7 @@ Gates, run in `ios/` (both must pass before a pull request):
 xcodebuild build -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
 xcodebuild test -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
 ```
+
+## Prototypes (`prototypes/`)
+
+The two throwaway HTML prototypes the design was decided on, cut down to the chosen options, kept to show the project. Not production code and no gates: do not build on them or import from them. More in `prototypes/README.md`.
