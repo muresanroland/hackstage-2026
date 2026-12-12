@@ -89,4 +89,5 @@ _Avoid_: Bonus event, plus rewards, promotion
 The state of a statuette for one attendee when a released challenge is the next one in their climb and they have not completed it.
 
 **Hint**:
-The rough position or clue an attendee sees for a statuette they have not claimed. After the claim, that attendee sees its exact location.
+The area an attendee sees on the festival map for a statuette they have not claimed: it contains the statuette and shows its brand, but not the exact location. After the claim, that attendee sees its exact location.
+_Avoid_: Clue, zone
