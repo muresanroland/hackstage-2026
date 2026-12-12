@@ -30,7 +30,7 @@ The Simulator build needs no development team. Running on an iPhone does: pick t
 | The routes' base URL (`https://hackstage--hackstage-2026.europe-west4.hosted.app`, the App Hosting backend) | `Config.routesBaseURL` in `StatuetteHunt/Config.swift` |
 | Meta app id (`29193784106957391`) | `Config.metaAppId` in `StatuetteHunt/Config.swift` |
 | NFC and camera usage texts, `instagram-stories` | `StatuetteHunt/Info.plist` |
-| The Video share challenge's video (`coca-cola-nibiru.mp4`, the challenge's `video` plus `.mp4`) | `StatuetteHunt/coca-cola-nibiru.mp4`. For now a 5-second placeholder; "Produce the Coca-Cola x Nibiru video" (hackstage-2026-ek3.23) replaces it. |
+| The Video share challenge's video (`coca-cola-nibiru.mp4`, the challenge's `video` plus `.mp4`) | `StatuetteHunt/coca-cola-nibiru.mp4`: 15 seconds, 1080 x 1920, H.264 at about 4.8 Mbit/s with AAC sound, 9.5 MB (Instagram's story limits: up to 20 seconds, under 50 MB). It plays with sound even when the silent switch is on (`BundledVideo` sets the audio session to playback). |
 | The Instagram and TikTok glyphs on the share buttons (from `prototypes/ios-screens.html`) | `StatuetteHunt/Assets.xcassets` |
 | NFC Tag Reading entitlement | `StatuetteHunt/StatuetteHunt.entitlements` |
 

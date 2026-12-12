@@ -277,7 +277,7 @@ private struct SelfieCamera: UIViewControllerRepresentable {
     }
 }
 
-/// A bundled video, `<name>.mp4`, in a 9:16 frame. It plays once as soon as it shows; the player's controls replay it.
+/// A bundled video, `<name>.mp4`, in a 9:16 frame. It plays once as soon as it shows, with sound even when the silent switch is on; the player's controls replay it.
 struct BundledVideo: View {
     @State private var player: AVPlayer?
 
@@ -289,7 +289,11 @@ struct BundledVideo: View {
         Group {
             if let player {
                 VideoPlayer(player: player)
-                    .onAppear { player.play() }
+                    .onAppear {
+                        // Sound even with the silent switch on (the stage iPhone); if this fails the video plays as before.
+                        try? AVAudioSession.sharedInstance().setCategory(.playback)
+                        player.play()
+                    }
                     .onDisappear { player.pause() }
             } else {
                 Color.huntRaised.overlay { Text("This video is not in the app").foregroundStyle(.secondary) }
