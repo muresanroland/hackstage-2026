@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AGE_BANDS, TIERS, type Counter, type Position, type Tier } from "@/contract/types";
+import { glowSize, placeLabels, type LabelPlace } from "@/lib/map";
 import { fitView, fitWidth, moveBy, zoomAt, type Box, type View } from "@/lib/map-view";
 
 export const fmt = (n: number) => n.toLocaleString("en-US");
@@ -72,14 +73,29 @@ export function Bars({ rows }: { rows: { id?: string; label: ReactNode; value: n
 /** quiet: the glow only, without the scan count and the name. */
 export type Spot = { id: string; name: string; position: Position; scans: number; quiet?: boolean };
 
-/** The festival map with each statuette's glow, stronger with more scans, and its scan count unless quiet. full: the whole image, for zooming in. */
-export function FestivalMap({ spots, full }: { spots: Spot[]; full?: boolean }) {
+/**
+ * The festival map with each statuette's glow, stronger with more scans and smaller the more statuettes it shows, and
+ * its scan count unless quiet, placed around its dot so it overlaps no other count where there is room (`lib/map.ts`).
+ * full: the whole image, for zooming in. zoom: the modal's zoom, which shrinks the counts by as much.
+ */
+export function FestivalMap({ spots, full, zoom = 1 }: { spots: Spot[]; full?: boolean; zoom?: number }) {
   const max = Math.max(1, ...spots.map((spot) => spot.scans));
+  const labelled = spots.filter((spot) => !spot.quiet);
+  const places = new Map(placeLabels(labelled, 1 / zoom).map((place, i) => [labelled[i].id, place]));
   return (
     <div className="map">
       <Image src="/festival-map.png" alt="Nibiru site" fill sizes="40vw" priority unoptimized={full} />
+      {/* Every glow first, then every dot and count, so no glow washes over another statuette's count. */}
       {spots.map((spot) => (
-        <MapSpot key={spot.id} spot={spot} strength={spot.scans / max} />
+        <MapSpot key={`glow-${spot.id}`} spot={spot}>
+          <Glow strength={spot.scans / max} size={glowSize(spot.scans / max, spots.length)} />
+        </MapSpot>
+      ))}
+      {spots.map((spot) => (
+        <MapSpot key={`dot-${spot.id}`} spot={spot}>
+          <u />
+          <Count spot={spot} place={places.get(spot.id)} />
+        </MapSpot>
       ))}
     </div>
   );
@@ -87,30 +103,40 @@ export function FestivalMap({ spots, full }: { spots: Spot[]; full?: boolean }) 
 
 const heat = (t: number, a: number) => `rgba(255,79,176,${(a * (0.45 + 0.55 * t)).toFixed(2)})`;
 
-function MapSpot({ spot, strength: t }: { spot: Spot; strength: number }) {
+/** One layer of a statuette on the map, at its position; it flashes when its scans change. */
+function MapSpot({ spot, children }: { spot: Spot; children: ReactNode }) {
   const changes = useChanges(spot.scans);
-  const size = `${7 + 15 * t}cqw`;
   return (
     <div
       key={changes}
       className={changes ? "st flash" : "st"}
       style={{ left: `${spot.position.x}%`, top: `${spot.position.y}%` }}
     >
-      <i
-        style={{
-          width: size,
-          height: size,
-          background: `radial-gradient(circle,${heat(t, 0.9)} 0%,${heat(t, 0.4)} 38%,transparent 70%)`,
-        }}
-      />
-      <u />
-      {!spot.quiet && (
-        <span>
-          <b>{fmt(spot.scans)}</b>
-          {spot.name}
-        </span>
-      )}
+      {children}
     </div>
+  );
+}
+
+function Glow({ strength: t, size }: { strength: number; size: number }) {
+  return (
+    <i
+      style={{
+        width: `${size}cqw`,
+        height: `${size}cqw`,
+        background: `radial-gradient(circle,${heat(t, 0.9)} 0%,${heat(t, 0.4)} 38%,transparent 70%)`,
+      }}
+    />
+  );
+}
+
+/** The scan count over the name, around the dot at place; none when quiet (no place). */
+function Count({ spot, place }: { spot: Spot; place?: LabelPlace }) {
+  if (!place) return null;
+  return (
+    <span className={place === "below" ? undefined : place}>
+      <b>{fmt(spot.scans)}</b>
+      {spot.name}
+    </span>
   );
 }
 
@@ -235,7 +261,7 @@ function MapModal({ spots, title, onClose }: { spots: Spot[]; title: string; onC
               "--k": view.k,
             }}
           >
-            <FestivalMap spots={spots.map((s) => ({ ...s, quiet: s.quiet && view.k < ALL_COUNTS_ZOOM }))} full />
+            <FestivalMap spots={spots.map((s) => ({ ...s, quiet: s.quiet && view.k < ALL_COUNTS_ZOOM }))} full zoom={view.k} />
           </div>
         )}
       </div>
