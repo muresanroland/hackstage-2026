@@ -16,6 +16,10 @@ npm run build      # production build
 npm start          # serve the production build
 ```
 
+## Contract
+
+`contract/types.ts` holds the types of every Firestore document and of both routes' bodies and answers. `contract/decide.ts` holds the routes' decisions: `decideScan` and `decideVerifyShare` take the documents a route read and return what to write and what to answer, with no Firestore import. Times are a `Date` in a document (Firestore stores a Timestamp) and an ISO 8601 string in route JSON. `contract/decide.test.ts` also checks that each file in `../contract/samples/` is the answer the logic gives.
+
 ## Firebase
 
 - Browser: the web SDK's config comes from the `NEXT_PUBLIC_FIREBASE_*` variables (`lib/firebase-web.ts`). Copy `.env.example` to `.env.local` and fill it in from the Firebase console. The build passes without them.
