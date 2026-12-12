@@ -1,0 +1,3 @@
+runConfig:
+  minInstances: 1
+  maxInstances: 2
