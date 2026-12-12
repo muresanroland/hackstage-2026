@@ -1,6 +1,6 @@
 # web
 
-The Next.js app (App Router, TypeScript) of the festival scavenger hunt: the organiser dashboard at `/organiser` the brand dashboard at `/brand/[brandId]`, and the attendee app's routes `POST /api/scan` and `POST /api/verify-share`. Hosted on Firebase App Hosting (`apphosting.yaml`). Needs Node 22 or later.
+The Next.js app (App Router, TypeScript) of the festival scavenger hunt: a home page at `/` with a card per dashboard, the organiser dashboard at `/organiser`, the brand dashboard at `/brand/[brandId]`, and the attendee app's routes `POST /api/scan` and `POST /api/verify-share`. Hosted on Firebase App Hosting (`apphosting.yaml`). Needs Node 22 or later.
 
 ## Commands
 
@@ -20,7 +20,7 @@ npm start          # serve the production build
 
 ## Dashboards
 
-`/brand/[brandId]` is a server component that reads the brand and its statuettes with the Admin SDK and hands plain objects to a client component (`app/brand/[brandId]/brand-dashboard.tsx`), which listens with the web SDK to `counters/{brandId}` and to the brand's 20 newest `shares`. A number that changes flashes, the scanned statuette's glow pulses, a new share row flashes. The pieces both dashboards use are in `components/dashboard.tsx`, the look in `app/dashboard.css` (from `prototypes/dashboards.html`). The header shows `public/logos/<brandId>.svg` when it exists, else the brand's name. Shown full screen on a projector at 1920 x 1080.
+`/brand/[brandId]` is a server component that reads the brand and its statuettes with the Admin SDK and hands plain objects to a client component (`app/brand/[brandId]/brand-dashboard.tsx`), which listens with the web SDK to `counters/{brandId}` and to the brand's 20 newest `shares`. A number that changes flashes, the scanned statuette's glow pulses, a new share row flashes. The pieces both dashboards use are in `components/dashboard.tsx`, the look in `app/dashboard.css` (from `prototypes/dashboards.html`). The header shows `public/logos/<brandId>.svg` when it exists, else the brand's name (`lib/logos.ts`). `/` (`app/page.tsx`) links to `/organiser` and has a card per document in `brands`, with the same logo or name. Shown full screen on a projector at 1920 x 1080.
 
 To see it on the emulator: start it (`firebase emulators:start --only firestore --project demo-hackstage` at the repo root), seed it (see Seed), then run `npm run dev` with `FIRESTORE_EMULATOR_HOST` and `GCLOUD_PROJECT` set for the server and the two `NEXT_PUBLIC_*` variables in Firebase below for the browser, and open `/brand/coca-cola`.
 

@@ -95,7 +95,7 @@ Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/age
 
 ## Web app (`web/`)
 
-One Next.js app (App Router, TypeScript): the organiser dashboard at `/organiser`, the brand dashboard at `/brand/[brandId]`, and the attendee app's routes `POST /api/scan` and `POST /api/verify-share` (`web/app/api/`). Needs Node 22 or later. Firestore rules and indexes are at the repo root (`firebase.json`). The contract (document and route types, and the routes' decisions `decideScan` and `decideVerifyShare`, with no Firestore import) is in `web/contract/`; one sample JSON per route answer is in `contract/samples/` at the repo root, read by the web tests and the iOS tests. More in `web/README.md`. `web/AGENTS.md` is written by `next dev` (it points to the docs of the installed Next.js version); keep it committed.
+One Next.js app (App Router, TypeScript): a home page at `/` linking to every dashboard, the organiser dashboard at `/organiser`, the brand dashboard at `/brand/[brandId]`, and the attendee app's routes `POST /api/scan` and `POST /api/verify-share` (`web/app/api/`). Needs Node 22 or later. Firestore rules and indexes are at the repo root (`firebase.json`). The contract (document and route types, and the routes' decisions `decideScan` and `decideVerifyShare`, with no Firestore import) is in `web/contract/`; one sample JSON per route answer is in `contract/samples/` at the repo root, read by the web tests and the iOS tests. More in `web/README.md`. `web/AGENTS.md` is written by `next dev` (it points to the docs of the installed Next.js version); keep it committed.
 
 Gates, run in `web/` (all four must pass before a pull request):
 
