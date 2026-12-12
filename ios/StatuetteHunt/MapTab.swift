@@ -43,7 +43,7 @@ struct MapTab: View {
                 .presentationDetents([.medium])
                 .presentationBackground(Color.huntPanel)
             }
-            .navigationDestination(item: $pinned) { StatuetteScreen(statuette: $0, scanned: false) }
+            .navigationDestination(item: $pinned) { StatuetteScreen(statuette: $0, start: nil) }
     }
 
     private var legend: some View {
