@@ -33,9 +33,9 @@ struct TabsView: View {
                 Group {
                     switch tab {
                     case .map: MapTab(hints: store.hints, statuettes: store.statuettes)
+                    case .collection: CollectionTab(store: store)
                     case .leaderboard: LeaderboardView(store: store)
                     case .points: PointsView(store: store)
-                    default: Text(tab.rawValue).font(.largeTitle.weight(.semibold))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

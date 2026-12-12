@@ -1,9 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// The hints to draw: a claimed statuette is shown by its pin instead, so its hint is left out.
+/// The attendee's claimed statuettes, in statuette id order: the Map tab's pins and the Collection tab's rows.
+func claimedStatuettes(_ statuettes: [String: MyStatuette]) -> [MyStatuette] {
+    statuettes.values.filter { $0.tier != nil }.sorted { $0.statuetteId < $1.statuetteId }
+}
+
+/// The hints of the statuettes not claimed: a claimed statuette is shown by its pin instead, so its hint is left out.
 func unclaimedHints(_ hints: [String: Position], statuettes: [String: MyStatuette]) -> [String: Position] {
-    let claimed = Set(statuettes.values.filter { $0.tier != nil }.map(\.hintId))
+    let claimed = Set(claimedStatuettes(statuettes).map(\.hintId))
     return hints.filter { !claimed.contains($0.key) }
 }
 
@@ -18,7 +23,7 @@ struct MapTab: View {
     @State private var legendOpen = false
 
     var body: some View {
-        let pins = statuettes.values.filter { $0.tier != nil }.sorted { $0.statuetteId < $1.statuetteId }
+        let pins = claimedStatuettes(statuettes)
         ZoomableMap(marks: MapMarks(
             hints: unclaimedHints(hints, statuettes: statuettes),
             pins: pins,
