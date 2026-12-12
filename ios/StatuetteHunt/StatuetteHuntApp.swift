@@ -36,7 +36,7 @@ struct RootView: View {
             case .onboarding(let attendeeId):
                 OnboardingView(store: store, attendeeId: attendeeId) { launch = .tabs }
             case .tabs:
-                TabsView()
+                TabsView(store: store)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

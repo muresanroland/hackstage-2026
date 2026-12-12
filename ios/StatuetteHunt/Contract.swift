@@ -4,7 +4,7 @@ import Foundation
 // The same shapes as web/contract/types.ts. Times are a Date: a Timestamp in a document,
 // an ISO 8601 string in route JSON. Positions are in percent of the festival map image.
 
-enum Tier: String, Decodable {
+enum Tier: String, Decodable, CaseIterable {
     case bronze, silver, gold
 }
 
@@ -19,7 +19,7 @@ enum Network: String {
     case instagram, tiktok
 }
 
-struct Position: Decodable, Equatable {
+struct Position: Decodable, Hashable {
     var x: Double
     var y: Double
 }
@@ -54,7 +54,7 @@ extension Attendee: Decodable {
 }
 
 /// attendees/{attendeeId}/statuettes/{statuetteId}, "my statuette".
-struct MyStatuette: Decodable, Equatable {
+struct MyStatuette: Decodable, Hashable {
     var statuetteId: String
     var hintId: String
     var name: String
@@ -72,7 +72,7 @@ struct MyStatuette: Decodable, Equatable {
     var scans: Int
 }
 
-struct CompletedChallenge: Decodable, Equatable {
+struct CompletedChallenge: Decodable, Hashable {
     var tier: Tier
     var kind: ChallengeKind
     var title: String
@@ -80,7 +80,7 @@ struct CompletedChallenge: Decodable, Equatable {
     var at: Date
 }
 
-struct NextChallenge: Decodable, Equatable {
+struct NextChallenge: Decodable, Hashable {
     var tier: Tier
     var kind: ChallengeKind
     var title: String
