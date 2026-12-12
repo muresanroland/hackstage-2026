@@ -1,6 +1,6 @@
 # How can the backend verify that an attendee shared the video on Instagram or TikTok?
 
-Research ticket, reframed: the iOS app does not verify the share. The backend (a Firebase Cloud Function) does, when the attendee presses "verify".
+Research ticket, reframed: the iOS app does not verify the share. The backend (a Next.js API route) does, when the attendee presses "verify".
 
 All sources were read on 2026-12-12. Each claim carries a source tag such as [M1]; the list is at the end. "Observed" means a live call to a public endpoint made today. "Unconfirmed" means no primary source read today states it.
 
@@ -40,12 +40,12 @@ With an OAuth token (section 2), the URL tells the backend which post to check: 
 ### Instagram API with Instagram Login
 
 - Who can connect: Instagram professional accounts only (Business or Creator). "To use the APIs, your app users must have an Instagram professional account" [M5]. Most attendees have personal accounts and cannot connect at all.
-- Flow: `https://www.instagram.com/oauth/authorize` with scope `instagram_business_basic`, then a code exchange at `https://api.instagram.com/oauth/access_token`, then a long-lived token (60 days) [M6]. "Web or mobile Web is the only platform that currently supports Instagram API with Instagram Login" [M7], so the app opens a web login and the Cloud Function receives the redirect.
+- Flow: `https://www.instagram.com/oauth/authorize` with scope `instagram_business_basic`, then a code exchange at `https://api.instagram.com/oauth/access_token`, then a long-lived token (60 days) [M6]. "Web or mobile Web is the only platform that currently supports Instagram API with Instagram Login" [M7], so the app opens a web login and a Next.js API route receives the redirect.
 - What the backend reads: `GET https://graph.instagram.com/v27.0/<IG_ID>/media` lists the account's media; each object has `timestamp`, `permalink`, `caption`, `media_type` [M8][M9]. `media_product_type` is "Available for Instagram API with Facebook Login only" [M9].
 - What it truly proves: this account published this media at this time with this caption. It does not prove the media is our generated video unless the backend also compares content.
 - Access without review: Standard Access covers "Instagram professional accounts you own or manage and have added to your app in the App Dashboard"; App Review "Not required" [M6][M7]. The dashboard step: "Add an Instagram account. This account must be public. Multiple accounts can be added for multiple testers" [M10]. A token can also be generated directly in the dashboard with no login flow [M8].
 - Access for real attendees: Advanced Access, which "requires App Review and Business Verification" [M5]. Review duration is not stated on the pages read. Unconfirmed.
-- Setup: Meta developer account, Business-type app with the Instagram product [M10], demo account switched to professional and public and added as tester, one Cloud Function. 1 to 3 hours.
+- Setup: Meta developer account, Business-type app with the Instagram product [M10], demo account switched to professional and public and added as tester, one Next.js API route. 1 to 3 hours.
 - Usable in a day for one demo account: yes.
 - Meta now recommends "Instagram API with Unified Login" for new integrations; it requires a business portfolio [M11]. Not needed for the demo.
 
@@ -57,7 +57,7 @@ With an OAuth token (section 2), the URL tells the backend which post to check: 
 - What it truly proves: this account has a public video with this ID, creation time and description. Private or friends-only posts are not listed.
 - Access without review: sandbox mode lets you "try out integrations" without review; up to 10 target accounts, each one a TikTok account we own and log in with; a target user can take up to an hour to appear; excluded are only the "Content Posting API for public videos" and the Data Portability API [T11]. That the Display API works in sandbox is implied, not stated. Unconfirmed.
 - Access for real attendees: app review. "App review may take several days to two weeks after submission"; it needs a public website with privacy policy and terms and a demo video, and "Apps that are still in development or testing will not be approved" [T12][T13].
-- Setup: TikTok developer app, sandbox, Login Kit with a registered `https` redirect, target user, one Cloud Function. 2 to 4 hours, with the sandbox question open.
+- Setup: TikTok developer app, sandbox, Login Kit with a registered `https` redirect, target user, one Next.js API route. 2 to 4 hours, with the sandbox question open.
 - Usable in a day for one demo account: probably; test the sandbox first.
 
 ## 3. Brand-side lookups (no attendee login)
@@ -115,7 +115,7 @@ With an OAuth token (section 2), the URL tells the backend which post to check: 
 
 ## 6. Ranked recommendation: one phone, live on stage, built in under a day
 
-1. **Instagram, connected demo account, check the media list on "verify".** Make the demo Instagram account professional and public and add it as a tester on our Meta app. On "verify", the Cloud Function calls `/<IG_ID>/media` with `caption,permalink,timestamp,media_type` and accepts a media object whose `timestamp` is later than the video's generation time and whose caption contains the hunt's code or hashtag. Share as a Reel or feed post, not a Story. Retry for some seconds: how fast a new reel appears in the list is unconfirmed. This is a true backend verification for that account.
+1. **Instagram, connected demo account, check the media list on "verify".** Make the demo Instagram account professional and public and add it as a tester on our Meta app. On "verify", the route calls `/<IG_ID>/media` with `caption,permalink,timestamp,media_type` and accepts a media object whose `timestamp` is later than the video's generation time and whose caption contains the hunt's code or hashtag. Share as a Reel or feed post, not a Story. Retry for some seconds: how fast a new reel appears in the list is unconfirmed. This is a true backend verification for that account.
 2. **Spike `/tags` on the brand account for 30 minutes.** Same Meta app. If it returns a post from an account with no role on the app, it is the only path that could reach real attendees without their login, and it is the honest answer to "how does this scale". If it does not, drop it.
 3. **TikTok with Login Kit and `/v2/video/list/` in sandbox, only with spare hours.** Same pattern as option 1. First confirm that a sandbox target user can authorise and that the list call returns data. Keep Instagram as the demo path.
 4. **Pasted URL plus oEmbed: at most a selector or a format check.** Never award points on it. TikTok oEmbed accepts invented IDs.
