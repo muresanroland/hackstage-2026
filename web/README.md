@@ -32,7 +32,7 @@ The routes (`app/api/scan/route.ts`, `app/api/verify-share/route.ts`) only verif
 
 ## Firebase
 
-- Browser: the web SDK's config comes from the `NEXT_PUBLIC_FIREBASE_*` variables (`lib/firebase-web.ts`). Copy `.env.example` to `.env.local` and fill it in from the Firebase console. The build passes without them. To make the dashboards listen to the emulator, set `NEXT_PUBLIC_FIREBASE_PROJECT_ID` to the emulator's project and `NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST` to its `host:port` (both are read at build time, so restart `npm run dev` after changing them).
+- Browser: the web SDK's config comes from the `NEXT_PUBLIC_FIREBASE_*` variables (`lib/firebase-web.ts`). Copy `.env.example` to `.env.local` and fill it in from the Firebase console. The build passes without them. On App Hosting they come from the `env` block of `apphosting.yaml`, at build time and at run time. To make the dashboards listen to the emulator, set `NEXT_PUBLIC_FIREBASE_PROJECT_ID` to the emulator's project and `NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST` to its `host:port` (both are read at build time, so restart `npm run dev` after changing them).
 - Server: the Admin SDK is initialised with no arguments (`lib/firebase-admin.ts`). On App Hosting it gets its credentials from the backend's service account; anywhere else it uses Application Default Credentials.
 - The Firestore rules and indexes live at the repo root (`firebase.json`, `firestore.rules`, `firestore.indexes.json`).
 - Rules tests: `firestore-rules.test.ts`, run by `npm run test:rules`. It starts the Firestore emulator under the `demo-hackstage` project (no real project or credentials needed), runs the tests and stops it. Needs the Firebase CLI (`npm install -g firebase-tools`) and Java 21 or later.

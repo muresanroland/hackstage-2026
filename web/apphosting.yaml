@@ -1,3 +1,16 @@
 runConfig:
   minInstances: 1
   maxInstances: 2
+
+# The Firebase web app's config. Public by design: it ships in the browser bundle. The browser key only answers
+# requests from the App Hosting address and localhost:3000 (Google Cloud, APIs & Services > Credentials).
+env:
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: AIzaSyDGLOnAVl5AGQZExuafyCUG4cXCedxr7E4
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: hackstage-2026
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: 1:365825711338:web:15bd24f8f17862c774cb93
+    availability: [BUILD, RUNTIME]
