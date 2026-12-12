@@ -114,8 +114,8 @@ One SwiftUI app, `StatuetteHunt` (iOS 17 or later, Firebase Auth and Firestore t
 Gates, run in `ios/` (both must pass before a pull request):
 
 ```bash
-xcodebuild build -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
-xcodebuild test -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+xcodebuild build -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.5'
+xcodebuild test -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.5'
 ```
 
 ## Prototypes (`prototypes/`)
