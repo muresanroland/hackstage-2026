@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "hackstage_2026",
+  "project_id": "1d76c913-6750-438f-8b82-798688bce3cc"
+}
