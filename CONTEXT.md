@@ -25,7 +25,7 @@ The organiser assigning a statuette to exactly one brand. A statuette with no al
 _Avoid_: Adoption, assignment
 
 **Challenge**:
-A task a brand sets on one of its statuettes for attendees to do. A statuette has one challenge per tier.
+A task a brand sets on one of its statuettes for attendees to do. A statuette has one challenge per tier. An attendee starts a challenge only from a scan of its statuette.
 
 **Challenge kind**:
 What a challenge asks for: Photo, Quiz, Try-out or Video share.
@@ -40,7 +40,7 @@ One of bronze, silver, gold, in rising difficulty. An attendee's tier on a statu
 _Avoid_: Level, difficulty, medal
 
 **Scan**:
-One in-app NFC read of a statuette by an attendee, recorded every time whether or not a completion follows.
+One in-app NFC read of a statuette by an attendee, recorded every time whether or not a completion follows. A read of a tag that is not a statuette is not a scan.
 _Avoid_: Visit, tap, check-in
 
 **Completion**:
