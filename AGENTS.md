@@ -120,4 +120,4 @@ xcodebuild test -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destinat
 
 ## Prototypes (`prototypes/`)
 
-The two throwaway HTML prototypes the design was decided on, cut down to the chosen options, kept to show the project. Not production code and no gates: do not build on them or import from them. More in `prototypes/README.md`.
+The two throwaway HTML prototypes the design was decided on, cut down to the chosen options, kept to show the project. Not production code and no gates: do not build on them or import from them. One exception: `web/scripts/render-festival-map.mjs` reads `drawSite()` from `prototypes/dashboards.html` to render the festival map image. More in `prototypes/README.md`.

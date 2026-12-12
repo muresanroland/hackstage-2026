@@ -27,3 +27,13 @@ npm start          # serve the production build
 - Server: the Admin SDK is initialised with no arguments (`lib/firebase-admin.ts`). On App Hosting it gets its credentials from the backend's service account; anywhere else it uses Application Default Credentials.
 - The Firestore rules and indexes live at the repo root (`firebase.json`, `firestore.rules`, `firestore.indexes.json`).
 - Rules tests: `firestore-rules.test.ts`, run by `npm run test:rules`. It starts the Firestore emulator under the `demo-hackstage` project (no real project or credentials needed), runs the tests and stops it. Needs the Firebase CLI (`npm install -g firebase-tools`) and Java 21 or later.
+
+## Festival map
+
+`public/festival-map.png` (3720 x 2960), with the same file at `assets/festival-map.png` for the iOS app, is drawn by `drawSite()` in `prototypes/dashboards.html` at 4 times its 930 x 740 canvas. To make it again, remove or rename both images, then run in `web/` (needs Google Chrome; set `CHROME` to its binary if it is not in `/Applications`):
+
+```bash
+node scripts/render-festival-map.mjs
+```
+
+The script never overwrites: it stops if either image exists.
