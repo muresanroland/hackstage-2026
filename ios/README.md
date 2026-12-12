@@ -28,7 +28,7 @@ Download the real file from the Firebase console (project `hackstage-2026`, the 
 | --- | --- |
 | Bundle id (`com.hackstage.statuettehunt`) | Build setting `PRODUCT_BUNDLE_IDENTIFIER` of the StatuetteHunt target (Signing & Capabilities, Bundle Identifier). It must match the bundle id of the iOS app in Firebase. |
 | The routes' base URL (placeholder `https://example.invalid`) | `Config.routesBaseURL` in `StatuetteHunt/Config.swift` |
-| Meta app id (empty) | `Config.metaAppId` in `StatuetteHunt/Config.swift` |
+| Meta app id (`29193784106957391`) | `Config.metaAppId` in `StatuetteHunt/Config.swift` |
 | NFC and camera usage texts, `instagram-stories` | `StatuetteHunt/Info.plist` |
 | NFC Tag Reading entitlement | `StatuetteHunt/StatuetteHunt.entitlements` |
 
