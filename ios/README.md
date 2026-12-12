@@ -18,11 +18,9 @@ The destination pins iOS 17.5, the app's lowest supported iOS. Without the OS, x
 
 The Simulator build needs no development team. Running on an iPhone does: pick the team in the StatuetteHunt target, Signing & Capabilities. NFC only works on an iPhone.
 
-## Before it can reach Firebase: replace `GoogleService-Info.plist`
+## Firebase: `GoogleService-Info.plist`
 
-`StatuetteHunt/GoogleService-Info.plist` is a **placeholder with fake values**. With it the app builds and launches, but sign-in fails and the app shows "Could not connect".
-
-Download the real file from the Firebase console (project `hackstage-2026`, the iOS app registered with the bundle id below) and put it at `StatuetteHunt/GoogleService-Info.plist`, replacing the placeholder. Nothing else changes: the folder is synchronized with the target.
+`StatuetteHunt/GoogleService-Info.plist` is the real file of the iOS app registered in Firebase project `hackstage-2026` with the bundle id below. It is committed on purpose: its API key ships inside the app anyway, the Firestore rules guard the data, and the key is restricted to the bundle id `com.hackstage.statuettehunt` in Google Cloud (APIs & Services > Credentials). If the iOS app is ever re-registered, download the new file from the Firebase console (Project settings > Your apps) and replace this one.
 
 ## Where things are set
 
