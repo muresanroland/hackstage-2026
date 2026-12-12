@@ -8,11 +8,13 @@ Open `StatuetteHunt.xcodeproj` in Xcode (the first open downloads the Firebase i
 
 ```bash
 xcodebuild build -project StatuetteHunt.xcodeproj -scheme StatuetteHunt \
-  -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+  -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.5'
 
 xcodebuild test -project StatuetteHunt.xcodeproj -scheme StatuetteHunt \
-  -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+  -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.5'
 ```
+
+The destination pins iOS 17.5, the app's lowest supported iOS. Without the OS, xcodebuild looks for an iPhone 15 Pro on the newest installed runtime and stops when there is none. If the 17.5 runtime is missing, install it with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`.
 
 The Simulator build needs no development team. Running on an iPhone does: pick the team in the StatuetteHunt target, Signing & Capabilities. NFC only works on an iPhone.
 

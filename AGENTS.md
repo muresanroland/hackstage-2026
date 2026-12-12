@@ -95,7 +95,7 @@ Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/age
 
 ## Web app (`web/`)
 
-One Next.js app (App Router, TypeScript): the organiser dashboard at `/organiser`, the brand dashboard at `/brand/[brandId]`. Needs Node 22 or later. Firestore rules and indexes are at the repo root (`firebase.json`). More in `web/README.md`.
+One Next.js app (App Router, TypeScript): the organiser dashboard at `/organiser`, the brand dashboard at `/brand/[brandId]`. Needs Node 22 or later. Firestore rules and indexes are at the repo root (`firebase.json`). The contract (document and route types, and the routes' decisions `decideScan` and `decideVerifyShare`, with no Firestore import) is in `web/contract/`; one sample JSON per route answer is in `contract/samples/` at the repo root, read by the web tests and the iOS tests. More in `web/README.md`.
 
 Gates, run in `web/` (all four must pass before a pull request):
 
@@ -114,8 +114,8 @@ One SwiftUI app, `StatuetteHunt` (iOS 17 or later, Firebase Auth and Firestore t
 Gates, run in `ios/` (both must pass before a pull request):
 
 ```bash
-xcodebuild build -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
-xcodebuild test -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+xcodebuild build -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.5'
+xcodebuild test -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.5'
 ```
 
 ## Prototypes (`prototypes/`)
