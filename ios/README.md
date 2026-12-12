@@ -36,6 +36,7 @@ Download the real file from the Firebase console (project `hackstage-2026`, the 
 
 ## Code
 
-- `AttendeeStore.swift`: the only file that imports Firebase. Previews and tests use `AttendeeStore.sample(onboarded:)`.
+- `AttendeeStore.swift`: the only file that imports Firebase, and the one observable store: it listens to every hint, the attendee's own document and "my statuette" documents and the rewards, fetches the leaderboard (top 20 by points earned, own rank by count), and posts to `POST /api/scan` and `POST /api/verify-share` with the attendee's Firebase ID token. It never reads statuettes, brands, scans, completions or counters. Previews and tests use `AttendeeStore.sample(onboarded:)`.
+- `Contract.swift`: the contract's models (the same shapes as `web/contract/types.ts`) and the decoding of the routes' answers and errors. The test target holds `../contract/samples/` as a folder reference, and a test decodes every file in it.
 - `StatuetteHuntApp.swift`: launch (sign in, read the attendee document once, then onboarding, the tabs or "Try again").
 - `Onboarding.swift`, `Tabs.swift`: the two screens. The Scan button has no action yet.
