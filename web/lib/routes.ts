@@ -34,17 +34,19 @@ export const fail = (status: number, error: ErrorAnswer["error"]) => Response.js
 /** A document id from a request body: letters, digits, "_" and "-" only, so it can never reach another path. */
 export const isId = (value: unknown): value is string => typeof value === "string" && /^[\w-]+$/.test(value);
 
-/** Reads a document as the contract type the seed and the routes write it in; null when it does not exist. */
+/** Types a document as the contract type the seed and the routes write it in. */
+export const stored = <T extends DocumentData>(): FirestoreDataConverter<T, T> => ({
+  toFirestore(data: WithFieldValue<T>) {
+    return data;
+  },
+  fromFirestore(snapshot: QueryDocumentSnapshot<T, T>) {
+    return snapshot.data();
+  },
+});
+
+/** Reads a document as its contract type; null when it does not exist. */
 export async function read<T extends DocumentData>(tx: Transaction, ref: DocumentReference): Promise<T | null> {
-  const stored: FirestoreDataConverter<T, T> = {
-    toFirestore(data: WithFieldValue<T>) {
-      return data;
-    },
-    fromFirestore(snapshot: QueryDocumentSnapshot<T, T>) {
-      return snapshot.data();
-    },
-  };
-  return (await tx.get(ref.withConverter(stored))).data() ?? null;
+  return (await tx.get(ref.withConverter(stored<T>()))).data() ?? null;
 }
 
 /** "My statuette" as read from Firestore, with its Timestamps turned back into Dates. */

@@ -8,6 +8,9 @@ export type AgeBand = "18-24" | "25-34" | "35-44" | "45+";
 export type Network = "instagram" | "tiktok";
 export type Position = { x: number; y: number };
 
+export const TIERS: Tier[] = ["bronze", "silver", "gold"];
+export const AGE_BANDS: AgeBand[] = ["18-24", "25-34", "35-44", "45+"];
+
 // Documents
 
 /** statuettes/{statuetteId}. Server only. */

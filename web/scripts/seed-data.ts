@@ -1,6 +1,7 @@
 // What the seed writes (hackstage-2026-afr.15), as a pure function: no Firestore, a fixed random seed,
 // the same output on every call. scripts/seed.ts checks it with checkSeed and writes it.
-import { nextChallenge, POINTS, TIERS } from "../contract/decide.ts";
+import { nextChallenge, POINTS } from "../contract/decide.ts";
+import { AGE_BANDS, TIERS } from "../contract/types.ts";
 import type {
   AgeBand,
   Attendee,
@@ -67,7 +68,6 @@ const PINNED: Record<string, Numbers> = {
   S002: { scans: 511, uniqueVisitors: 322, completions: { bronze: 214, silver: 0, gold: 0 } },
 };
 const COCA_COLA = { uniqueVisitors: 4210, completions: { bronze: 3880, silver: 1210, gold: 268 }, sharedVideos: 241, redemptions: 186 };
-const AGE_BANDS: AgeBand[] = ["18-24", "25-34", "35-44", "45+"];
 const AGE_SPLIT = [38, 34, 19, 9];
 
 const NAMES = [

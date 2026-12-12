@@ -1,5 +1,6 @@
 // The decisions of POST /api/scan and POST /api/verify-share, without Firestore: each takes the
 // documents the route has read in its transaction and returns what to write and what to answer.
+import { TIERS } from "./types.ts";
 import type {
   Attendee,
   Brand,
@@ -17,7 +18,6 @@ import type {
   VerifyShareAnswer,
 } from "./types";
 
-export const TIERS: Tier[] = ["bronze", "silver", "gold"];
 export const POINTS: Record<Tier, number> = { bronze: 100, silver: 250, gold: 500 };
 /** Bonus points when the claimed count reaches the key. */
 const MILESTONES: Record<number, number> = { 5: 500, 10: 1000, 100: 2500 };
