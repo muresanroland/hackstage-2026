@@ -106,3 +106,14 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+## iOS app (`ios/`)
+
+One SwiftUI app, `StatuetteHunt` (iOS 17 or later, Firebase Auth and Firestore through Swift Package Manager). `AttendeeStore.swift` is the only file that talks to Firebase; previews and tests use its `sample`. No fake scan exists in any build: NFC, the camera and Instagram are tested by the human on the device. More in `ios/README.md`.
+
+Gates, run in `ios/` (both must pass before a pull request):
+
+```bash
+xcodebuild build -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+xcodebuild test -project StatuetteHunt.xcodeproj -scheme StatuetteHunt -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+```

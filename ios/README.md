@@ -1,0 +1,39 @@
+# StatuetteHunt (iOS)
+
+The attendee's app: SwiftUI, iOS 17 or later, iPhone only, portrait. It signs the attendee in anonymously, shows onboarding (nickname and age band) when `attendees/<attendee id>` does not exist, then the five tabs: Map, Collection, Scan, Leaderboard, Points.
+
+## Open, build, test
+
+Open `StatuetteHunt.xcodeproj` in Xcode (the first open downloads the Firebase iOS SDK, which takes a few minutes), or from this folder:
+
+```bash
+xcodebuild build -project StatuetteHunt.xcodeproj -scheme StatuetteHunt \
+  -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+
+xcodebuild test -project StatuetteHunt.xcodeproj -scheme StatuetteHunt \
+  -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+```
+
+The Simulator build needs no development team. Running on an iPhone does: pick the team in the StatuetteHunt target, Signing & Capabilities. NFC only works on an iPhone.
+
+## Before it can reach Firebase: replace `GoogleService-Info.plist`
+
+`StatuetteHunt/GoogleService-Info.plist` is a **placeholder with fake values**. With it the app builds and launches, but sign-in fails and the app shows "Could not connect".
+
+Download the real file from the Firebase console (project `hackstage-2026`, the iOS app registered with the bundle id below) and put it at `StatuetteHunt/GoogleService-Info.plist`, replacing the placeholder. Nothing else changes: the folder is synchronized with the target.
+
+## Where things are set
+
+| What | Where |
+| --- | --- |
+| Bundle id (`com.hackstage.statuettehunt`) | Build setting `PRODUCT_BUNDLE_IDENTIFIER` of the StatuetteHunt target (Signing & Capabilities, Bundle Identifier). It must match the bundle id of the iOS app in Firebase. |
+| The routes' base URL (placeholder `https://example.invalid`) | `Config.routesBaseURL` in `StatuetteHunt/Config.swift` |
+| Meta app id (empty) | `Config.metaAppId` in `StatuetteHunt/Config.swift` |
+| NFC and camera usage texts, `instagram-stories` | `StatuetteHunt/Info.plist` |
+| NFC Tag Reading entitlement | `StatuetteHunt/StatuetteHunt.entitlements` |
+
+## Code
+
+- `AttendeeStore.swift`: the only file that imports Firebase. Previews and tests use `AttendeeStore.sample(onboarded:)`.
+- `StatuetteHuntApp.swift`: launch (sign in, read the attendee document once, then onboarding, the tabs or "Try again").
+- `Onboarding.swift`, `Tabs.swift`: the two screens. The Scan button has no action yet.
