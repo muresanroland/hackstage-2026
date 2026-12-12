@@ -62,11 +62,15 @@ _Avoid_: Capture, ownership
 The statuettes an attendee has claimed, each shown at the attendee's tier.
 
 **Points**:
-What an attendee earns from completions and from collection milestones.
+What an attendee earns from completions and from milestones, held as one balance whatever the brand. A redemption lowers the balance but not the points earned, which is what the leaderboard ranks.
 _Avoid_: Sponsor points, credits, score
 
+**Milestone**:
+A number of claimed statuettes that gives an attendee bonus points when their collection reaches it.
+_Avoid_: Achievement, badge
+
 **Reward**:
-Something an attendee gets in exchange for points, such as a drink, merch or a backstage upgrade.
+Something an attendee gets in exchange for points, such as a drink, merch or a backstage upgrade. Each reward is offered by a brand or by the organiser, and points from any statuette can buy it.
 _Avoid_: Prize
 
 **Redemption**:
