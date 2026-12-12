@@ -3,8 +3,9 @@
 // The pieces both dashboards are built from, after prototypes/dashboards.html (hackstage-2026-afr.11, look hackstage-2026-bfp).
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AGE_BANDS, TIERS, type Counter, type Position, type Tier } from "@/contract/types";
+import { fitView, fitWidth, moveBy, zoomAt, type Box, type View } from "@/lib/map-view";
 
 export const fmt = (n: number) => n.toLocaleString("en-US");
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -71,12 +72,12 @@ export function Bars({ rows }: { rows: { id?: string; label: ReactNode; value: n
 /** quiet: the glow only, without the scan count and the name. */
 export type Spot = { id: string; name: string; position: Position; scans: number; quiet?: boolean };
 
-/** The festival map with each statuette's glow, stronger with more scans, and its scan count unless quiet. */
-export function FestivalMap({ spots }: { spots: Spot[] }) {
+/** The festival map with each statuette's glow, stronger with more scans, and its scan count unless quiet. full: the whole image, for zooming in. */
+export function FestivalMap({ spots, full }: { spots: Spot[]; full?: boolean }) {
   const max = Math.max(1, ...spots.map((spot) => spot.scans));
   return (
     <div className="map">
-      <Image src="/festival-map.png" alt="Nibiru site" fill sizes="40vw" priority />
+      <Image src="/festival-map.png" alt="Nibiru site" fill sizes="40vw" priority unoptimized={full} />
       {spots.map((spot) => (
         <MapSpot key={spot.id} spot={spot} strength={spot.scans / max} />
       ))}
@@ -110,6 +111,135 @@ function MapSpot({ spot, strength: t }: { spot: Spot; strength: number }) {
         </span>
       )}
     </div>
+  );
+}
+
+declare module "react" {
+  interface CSSProperties {
+    /** The modal map's zoom: counts and labels scale by 1 / --k to keep their size. */
+    "--k"?: number;
+  }
+}
+
+/** In the modal, quiet statuettes show their count too from this zoom on. */
+const ALL_COUNTS_ZOOM = 2;
+
+/** The map card's map: a click opens it in a large modal (title) that zooms and drags. */
+export function ZoomableMap({ spots, title }: { spots: Spot[]; title: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="zoomable" onClick={() => setOpen(true)}>
+        <FestivalMap spots={spots} />
+        <button type="button" className="open">
+          Open map
+        </button>
+      </div>
+      {open && <MapModal spots={spots} title={title} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** The modal: scroll or pinch to zoom, double-click to zoom in, drag to move; +, -, Fit, Close and Esc (native dialog). */
+function MapModal({ spots, title, onClose }: { spots: Spot[]; title: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const [box, setBox] = useState<Box | null>(null);
+  const [{ view, anim }, setState] = useState({ view: { x: 0, y: 0, k: 1 }, anim: false });
+  const move = (next: (view: View, box: Box) => View, anim = false) => {
+    if (box) setState((s) => ({ view: next(s.view, box), anim }));
+  };
+  const zoomMid = (f: number) => move((v, b) => zoomAt(v, b, b.w / 2, b.h / 2, f), true);
+
+  useEffect(() => dialog.current?.showModal(), []);
+
+  // Fits the map again whenever the viewport changes size, as on opening.
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      const b = { w: el.clientWidth, h: el.clientHeight };
+      setBox(b);
+      setState({ view: fitView(b), anim: false });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // React's wheel listener is passive: this one must stop the page from scrolling. Pinch arrives as ctrl + wheel.
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el || !box) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0018));
+      setState((s) => ({ view: zoomAt(s.view, box, e.clientX - r.left, e.clientY - r.top, f), anim: false }));
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [box]);
+
+  const at = (e: ReactMouseEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top] as const;
+  };
+
+  return (
+    <dialog ref={dialog} className="modal" aria-label={title} onClose={onClose}>
+      <div className="mhead">
+        <b>{title}</b>
+        <span className="note">Scroll or pinch to zoom, double-click to zoom in, drag to move</span>
+        <button type="button" className="ctl" aria-label="Zoom in" onClick={() => zoomMid(1.6)}>
+          +
+        </button>
+        <button type="button" className="ctl" aria-label="Zoom out" onClick={() => zoomMid(1 / 1.6)}>
+          &minus;
+        </button>
+        <button type="button" className="ctl" onClick={() => move((_, b) => fitView(b))}>
+          Fit
+        </button>
+        <button type="button" className="ctl" onClick={onClose}>
+          Close<kbd>Esc</kbd>
+        </button>
+      </div>
+      <div
+        ref={viewport}
+        className="mview"
+        onDoubleClick={(e) => {
+          const [x, y] = at(e);
+          move((v, b) => zoomAt(v, b, x, y, e.shiftKey ? 0.5 : 2), true);
+        }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerMove={(e) => {
+          const from = drag.current;
+          if (!from) return;
+          drag.current = { x: e.clientX, y: e.clientY };
+          move((v, b) => moveBy(v, b, e.clientX - from.x, e.clientY - from.y));
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null;
+        }}
+      >
+        {box && (
+          <div
+            className="minner"
+            style={{
+              width: fitWidth(box),
+              transform: `translate(${view.x}px,${view.y}px) scale(${view.k})`,
+              transition: anim ? "transform .25s var(--ease)" : "none",
+              "--k": view.k,
+            }}
+          >
+            <FestivalMap spots={spots.map((s) => ({ ...s, quiet: s.quiet && view.k < ALL_COUNTS_ZOOM }))} full />
+          </div>
+        )}
+      </div>
+    </dialog>
   );
 }
 
