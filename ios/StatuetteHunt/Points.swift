@@ -98,6 +98,17 @@ struct PassView: View {
     let nickname: String
     @Environment(\.dismiss) private var dismiss
 
+    /// Where to show the pass, as in the prototype, by the seeded reward ids.
+    // ponytail: keyed by reward id because a reward has no such field; add one to the contract if rewards stop being the three seeded ones.
+    private var instruction: String {
+        switch reward.id {
+        case "drink": "Show this at the bar"
+        case "merch": "Show this at the merch stand"
+        case "backstage": "Show this at the backstage gate"
+        default: "Show this to the staff"
+        }
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
@@ -107,7 +118,7 @@ struct PassView: View {
                     Image(systemName: "qrcode")
                         .font(.system(size: 120))
                         .accessibilityHidden(true)
-                    Text("Show this to the staff to get it.").fontWeight(.semibold)
+                    Text(instruction).fontWeight(.semibold)
                     Text("\(nickname) · Nibiru")
                         .font(.footnote)
                         .foregroundStyle(Color(white: 0.4))
