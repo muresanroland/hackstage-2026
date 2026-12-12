@@ -7,6 +7,5 @@ enum Config {
     static let routesBaseURL = URL(string: "https://example.invalid")!
 
     /// The Meta app id, needed to share a video to Instagram stories.
-    /// Empty until the Meta app is registered.
-    static let metaAppId = ""
+    static let metaAppId = "29193784106957391"
 }
