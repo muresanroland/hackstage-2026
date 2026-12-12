@@ -72,6 +72,10 @@ struct MyStatuette: Decodable, Hashable {
     var scans: Int
 }
 
+extension MyStatuette: Identifiable {
+    var id: String { statuetteId }
+}
+
 struct CompletedChallenge: Decodable, Hashable {
     var tier: Tier
     var kind: ChallengeKind

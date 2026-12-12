@@ -4,7 +4,8 @@ import SwiftUI
 /// then the completed challenges. Start shows only when the screen was reached by a scan.
 struct StatuetteScreen: View {
     let statuette: MyStatuette
-    let scanned: Bool
+    /// Start's action; nil when the screen was not reached by a scan.
+    let start: (() -> Void)?
 
     var body: some View {
         ScrollView {
@@ -97,15 +98,8 @@ struct StatuetteScreen: View {
                 .font(.title3.weight(.semibold))
             Text(next.line)
                 .foregroundStyle(.secondary)
-            if scanned {
-                // The Video share ticket (hackstage-2026-ek3.13) gives Start its action.
-                Button {} label: {
-                    Text("Start")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .foregroundStyle(Color.huntBackground)
-                        .background(Color.huntPink, in: RoundedRectangle(cornerRadius: 12))
-                }
+            if let start {
+                Button(action: start) { Text("Start").cta() }
             } else {
                 Text("Scan the statuette to start")
                     .foregroundStyle(.secondary)
@@ -133,9 +127,8 @@ struct StatuetteScreen: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if done.kind == .videoShare {
-                        // The Video share ticket (hackstage-2026-ek3.13) plays the video from here.
-                        Button {} label: {
+                    if done.kind == .videoShare, let video = done.video {
+                        NavigationLink { VideoPage(video: video) } label: {
                             Text("Watch video")
                                 .font(.footnote.weight(.semibold))
                                 .padding(.horizontal, 12)
@@ -223,13 +216,24 @@ extension Color {
     static let huntRaised = Color(red: 0.13, green: 0.13, blue: 0.15)
 }
 
-private extension View {
+extension View {
     /// A panel card of the screens prototype.
     func card() -> some View {
         padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.huntPanel, in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.08)))
+    }
+
+    /// A full-width button label of the screens prototype: pink, or raised for the second choice.
+    func cta(raised: Bool = false) -> some View {
+        font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .foregroundStyle(raised ? Color.primary : Color.huntBackground)
+            .background(raised ? Color.huntRaised : Color.huntPink, in: RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                if raised { RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.08)) }
+            }
     }
 }
 
@@ -265,7 +269,7 @@ private let unclaimed = MyStatuette(
     position: nil, scans: 1
 )
 
-#Preview("Scanned, a challenge to start") { NavigationStack { StatuetteScreen(statuette: vega, scanned: true) }.preferredColorScheme(.dark) }
-#Preview("Challenge completed") { NavigationStack { StatuetteScreen(statuette: vegaAtGold, scanned: true) }.preferredColorScheme(.dark) }
-#Preview("Reached without a scan") { NavigationStack { StatuetteScreen(statuette: vega, scanned: false) }.preferredColorScheme(.dark) }
-#Preview("Before the claim") { NavigationStack { StatuetteScreen(statuette: unclaimed, scanned: true) }.preferredColorScheme(.dark) }
+#Preview("Scanned, a challenge to start") { NavigationStack { StatuetteScreen(statuette: vega, start: {}) }.preferredColorScheme(.dark) }
+#Preview("Challenge completed") { NavigationStack { StatuetteScreen(statuette: vegaAtGold, start: {}) }.preferredColorScheme(.dark) }
+#Preview("Reached without a scan") { NavigationStack { StatuetteScreen(statuette: vega, start: nil) }.preferredColorScheme(.dark) }
+#Preview("Before the claim") { NavigationStack { StatuetteScreen(statuette: unclaimed, start: {}) }.preferredColorScheme(.dark) }

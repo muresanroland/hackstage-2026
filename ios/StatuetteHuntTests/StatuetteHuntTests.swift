@@ -155,6 +155,91 @@ final class StatuetteHuntTests: XCTestCase {
         XCTAssertEqual(unclaimedHints(hints, statuettes: [claimed.statuetteId: claimed]), hints)
     }
 
+    func testThePreviewsVerifyShareAnswerIsTheContractSample() throws {
+        let answer: VerifyShareAnswer = try routeAnswer(sample("verify-share"), status: 200)
+        XCTAssertEqual(answer, .sample)
+    }
+
+    func testTheGoldScreenCountsFromTheBalanceBeforeVerify() throws {
+        let rewards = [
+            Reward(id: "drink", name: "A drink", price: 300, offeredBy: "Ursus"),
+            Reward(id: "merch", name: "Festival merch", price: 800, offeredBy: "Coca-Cola"),
+            Reward(id: "backstage", name: "Backstage upgrade", price: 2000, offeredBy: "Nibiru"),
+        ]
+        let gold = Completion(answer: .sample, tierBefore: .silver)
+        XCTAssertEqual(gold.balanceBefore, 450)
+        XCTAssertEqual(gold.nowAffordable(rewards).map(\.id), ["merch"])
+
+        let again = Completion(answer: try routeAnswer(sample("verify-share-already-completed"), status: 200), tierBefore: .gold)
+        XCTAssertEqual(again.balanceBefore, 950)
+        XCTAssertEqual(again.nowAffordable(rewards), [])
+
+        var claim = VerifyShareAnswer.sample
+        claim.tier = .bronze
+        claim.pointsAdded = 100
+        claim.milestoneBonus = 500
+        claim.balance = 2100
+        XCTAssertEqual(Completion(answer: claim, tierBefore: nil).balanceBefore, 1500)
+        XCTAssertEqual(Completion(answer: claim, tierBefore: nil).nowAffordable(rewards).map(\.id), ["backstage"])
+    }
+
+    func testTheSelfieThenAShareAskForVerify() throws {
+        let challenge = try videoShare()
+        XCTAssertEqual(challenge.step, .selfie)
+        challenge.selfieTaken()
+        XCTAssertEqual(challenge.step, .video(shared: nil))
+        challenge.share(.tiktok)
+        XCTAssertEqual(challenge.step, .video(shared: .tiktok))
+        challenge.shareAgain()
+        XCTAssertEqual(challenge.step, .video(shared: nil))
+    }
+
+    /// The simulator has no Instagram: the screen stays and says so.
+    func testShareToInstagramWithoutInstagramSaysSo() throws {
+        let challenge = try videoShare()
+        challenge.selfieTaken()
+        challenge.share(.instagram)
+        XCTAssertEqual(challenge.alert, "Instagram is not installed")
+        XCTAssertEqual(challenge.step, .video(shared: nil))
+    }
+
+    func testVerifyShowsTheGoldScreenWithTheLeaderboardBeforeAndAfter() async throws {
+        let store = AttendeeStore.sample(onboarded: true)
+        try await store.listen(attendeeId: "sample-attendee")
+        var posted: (String, Network)?
+        store.verifyShare = { statuetteId, network in
+            posted = (statuetteId, network)
+            return .sample
+        }
+        let challenge = try videoShare()
+        challenge.selfieTaken()
+        await challenge.verify(store)
+        XCTAssertNil(posted, "Verify waits for a share press")
+
+        challenge.share(.tiktok)
+        await challenge.verify(store)
+        XCTAssertEqual(posted?.0, "S001")
+        XCTAssertEqual(posted?.1, .tiktok)
+        XCTAssertEqual(challenge.step, .gold(Completion(answer: .sample, tierBefore: .silver, rankBefore: 2150, rankAfter: 1300)))
+    }
+
+    func testAFailedVerifyAsksForVerifyAgain() async throws {
+        let store = AttendeeStore.sample(onboarded: true)
+        store.verifyShare = { _, _ in throw URLError(.notConnectedToInternet) }
+        let challenge = try videoShare()
+        challenge.selfieTaken()
+        challenge.share(.tiktok)
+        await challenge.verify(store)
+        XCTAssertEqual(challenge.step, .video(shared: .tiktok))
+        XCTAssertNotNil(challenge.alert)
+    }
+
+    /// The Video share challenge of Vega, the stage statuette, as the scan sample offers it.
+    private func videoShare() throws -> VideoShare {
+        let scanned: ScanAnswer = try routeAnswer(sample("scan-offered-gold"), status: 200)
+        return VideoShare(statuette: scanned.statuette)
+    }
+
     private func sample(_ name: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "json", subdirectory: "samples"))
         return try Data(contentsOf: url)

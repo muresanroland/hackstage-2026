@@ -162,7 +162,8 @@ final class AttendeeStore {
         }
     )
 
-    /// The demo attendee with `points` as balance and points earned, ranked 2,150th, and the seeded rewards.
+    /// The demo attendee with `points` as balance and points earned, ranked 2,150th (1,300th from 950 points earned,
+    /// after the stage's gold completion), and the seeded rewards.
     static func sample(onboarded: Bool, points: Int = 450) -> AttendeeStore {
         AttendeeStore(
             signIn: { "sample-attendee" },
@@ -180,12 +181,12 @@ final class AttendeeStore {
                     continuation.finish()
                 }
             },
-            fetchLeaderboard: { _ in
+            fetchLeaderboard: { pointsEarned in
                 let nicknames = "luna orbit comet_kid stardust mira apollo nebula rocketman ziggy cosmo halley pixel astra quasar dune echo sol kepler ion juno"
                 let top = nicknames.split(separator: " ").enumerated().map { index, nickname in
                     LeaderboardEntry(id: "seed-\(index + 1)", nickname: String(nickname), pointsEarned: 4850 - index * 100)
                 }
-                return Leaderboard(top: top, rank: 2150)
+                return Leaderboard(top: top, rank: pointsEarned >= 950 ? 1300 : 2150)
             },
             scan: { _ in throw RouteError.unknownStatuette },
             verifyShare: { _, _ in throw RouteError.nothingToComplete }
