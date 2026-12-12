@@ -16,4 +16,6 @@ The white bar at the bottom of each page is the prototype's, not part of the des
 
 The data, names and numbers are placeholders, not the seed; where the plan changed afterwards (the brand on stage, the statuette names, the number of statuettes), the tickets hold the answer (`bd show <id>`).
 
+One exception to "not production code": `web/scripts/render-festival-map.mjs` renders the festival map image from `drawSite()` in `dashboards.html`, so a change to that drawing changes the map once the image is made again (`web/README.md`).
+
 The originals, with the options that were not chosen and the switchers between them, are on the branches `prototype/dashboards` and `prototype/ios-screens`.
