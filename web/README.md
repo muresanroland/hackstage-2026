@@ -13,6 +13,7 @@ npm run lint       # ESLint
 npm run typecheck  # route types, then tsc
 npm test           # Vitest, once (all but the rules tests)
 npm run test:rules # the Firestore rules tests, on the emulator
+npm run seed       # the seeded festival (see Seed below)
 npm run build      # production build
 npm start          # serve the production build
 ```
@@ -27,6 +28,16 @@ npm start          # serve the production build
 - Server: the Admin SDK is initialised with no arguments (`lib/firebase-admin.ts`). On App Hosting it gets its credentials from the backend's service account; anywhere else it uses Application Default Credentials.
 - The Firestore rules and indexes live at the repo root (`firebase.json`, `firestore.rules`, `firestore.indexes.json`).
 - Rules tests: `firestore-rules.test.ts`, run by `npm run test:rules`. It starts the Firestore emulator under the `demo-hackstage` project (no real project or credentials needed), runs the tests and stops it. Needs the Firebase CLI (`npm install -g firebase-tools`) and Java 21 or later.
+
+## Seed
+
+`npm run seed -- --demo <nickname>` puts the seeded festival in Firestore with the Admin SDK (decided in hackstage-2026-afr.15): brands, 100 statuettes, hints, counters, 20 share rows per brand, 3,000 leaderboard entries, rewards, and the demo attendee's documents. Every run gives the same database: it first removes the last seed and what a rehearsal wrote (scans, completions, shares, the leaderboard, "my statuette" documents); real attendees keep only their nickname and age band.
+
+- `--demo <nickname>`: the one attendee with that nickname becomes the demo attendee (450 points, silver on Vega, bronze on Orion). None or more than one is an error and nothing is written. Without it, the seed says no demo attendee was set.
+- `--dry-run`: prints the totals and the demo attendee's ranks with 450 and 950 points, and writes nothing.
+- `scripts/seed-data.ts` generates everything as a pure function with a fixed random seed and checks its own numbers (`checkSeed`); the script stops if a check fails. Tests: `scripts/seed-data.test.ts`.
+- Against the emulator: set `FIRESTORE_EMULATOR_HOST` (and `GCLOUD_PROJECT` to the emulator's project, so the dashboards read the same data), or run it under `firebase emulators:exec --only firestore --project demo-hackstage "npm run seed -- --demo <nickname>"`.
+- Runs TypeScript with Node itself: needs Node 22.18 or later.
 
 ## Festival map
 
