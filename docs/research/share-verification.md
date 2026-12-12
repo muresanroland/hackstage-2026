@@ -1,208 +1,199 @@
-# What an iOS app can verify about a video share
+# How can the backend verify that an attendee shared the video on Instagram or TikTok?
 
-Research ticket: "What can an iOS app verify about a video share to Instagram, TikTok or the system share sheet?"
+Research ticket, reframed: the iOS app does not verify the share. The backend (a Firebase Cloud Function) does, when the attendee presses "verify".
 
-All sources were read on 2026-12-12. Each claim carries a source tag such as [A1]; the list is at the end. "Unconfirmed" means no primary source read today states it.
+All sources were read on 2026-12-12. Each claim carries a source tag such as [M1]; the list is at the end. "Observed" means a live call to a public endpoint made today. "Unconfirmed" means no primary source read today states it.
 
 ## Short answer
 
-- No iOS share path to Instagram returns a confirmation that something was published. The share sheet, the Stories scheme and the Reels scheme all hand the video to Instagram and report nothing back.
-- The share sheet's `completed` flag means "the chosen service says it finished", as reported by that service. It is not proof of a post, and developers have reported it as `true` after a cancel inside Instagram and WhatsApp.
-- SwiftUI `ShareLink` exposes no completion at all.
-- TikTok Share Kit is the only client-side path whose callback distinguishes posted, saved as draft, cancelled and failed. It needs a TikTok developer app; production use needs a review that takes "several days to two weeks".
-- A real server-side check is possible in one day for one case only: an Instagram professional account that we own and have linked to our own Meta app. Its media list can be read without App Review.
-- Checking arbitrary attendees' posts (hashtag search, any-user login) needs Meta App Review plus business verification, or TikTok app review. Not possible in a day.
+- **Pasting a post URL proves almost nothing.** Instagram oEmbed confirms only that a public, embeddable post exists at that URL; it returns no author and no caption. TikTok oEmbed returns no author or caption either, and answered HTTP 200 for a made-up video ID.
+- **Connecting the account by OAuth is the one real proof.** With the attendee's token the backend can list that account's own posts with timestamp and caption. Both platforms allow this without review for accounts attached to our developer app (Meta: Standard Access for role accounts; TikTok: sandbox target users).
+- **For real attendees, OAuth needs review.** Meta: App Review plus business verification, and only Instagram professional accounts can connect. TikTok: app review, "several days to two weeks".
+- **Brand-side lookups are narrow.** Instagram hashtag search needs App Review and returns no usernames. Reading posts that tag the brand account is possible with the brand's own token. TikTok has no brand-side lookup for commercial apps.
+- **Stories are close to unverifiable.** They are excluded from oEmbed, hashtag search, tag and mention lookups, and the normal media list. For the demo, share as a Reel or feed post.
 
-## 1. System share sheet
+## 1. Attendee pastes the post URL (oEmbed)
 
-### `UIActivityViewController.completionWithItemsHandler` (iOS 8.0+)
+### Instagram oEmbed
 
-What Apple documents [A1][A2]:
+- Endpoint: `GET https://graph.facebook.com/v27.0/instagram_oembed?url=<post URL>`. Accepts `/p/{shortcode}/`, `/reel/{shortcode}/` and profile URLs [M1].
+- Auth: none needed since 2026-06-15 ("the Meta oEmbed APIs can be called without an access token"; App Review "will no longer be required to embed public Meta content") [M2]. Tokenless limit: 1,000 requests per hour [M1].
+- Returns: `version`, `provider_name`, `provider_url`, `type`, `width`, `html`. Nothing else [M3]. `author_name` and the thumbnail fields were removed on 2025-11-03 [M4]. Meta states "No personal data is shared through these endpoints" [M2].
+- Observed: a valid public post returns those six fields; the `html` contains the permalink but no author name and no caption text (the embed script fills those in a browser). A made-up shortcode returns HTTP 400 "Media Not Found".
+- Limits: "Posts on private, inactive, and age-restricted Instagram accounts are not supported", accounts that disabled embeds are not supported, "Stories are not supported" [M1].
+- Policy: the endpoint is "only meant to be used for embedding". Using its metadata "for any purpose other than providing a front-end view" is "strictly prohibited", including "deriving information about pages, posts, and videos" [M1]. Using it as a verification signal conflicts with this.
+- What it truly proves: a public, embeddable post or reel exists at that URL. Not the author, not the caption or hashtag, not that it is our video. Any attendee can paste someone else's URL.
 
-- The handler runs "when the user-selected service finishes operating on the data, or when the user dismisses the view controller".
-- `activityType`: "the type of the service that was selected by the user". For a third-party share extension this is an identifier chosen by that app, not a constant Apple lists.
-- `completed`: "`true` if the service was performed or `false` if it was not", and also `false` "when the user dismisses the view controller without selecting a service".
-- `returnedItems`: items modified by an extension, otherwise `nil`. `activityError`: set if the activity failed.
+### TikTok oEmbed
 
-Where the flag comes from: a built-in or custom `UIActivity` reports its own result by calling `activityDidFinish(_:)` with a Boolean [A3]. A share extension ends its request with `completeRequest(returningItems:completionHandler:)` or `cancelRequest(withError:)` [A4]. So `completed` is the target's own statement at the moment the sheet closes. Apple's pages do not spell out that `completeRequest` maps to `completed == true`; that mapping is the accepted reading but is unconfirmed in the text.
+- Endpoint: `GET https://www.tiktok.com/oembed?url=<video URL>`. The page shows no authentication and documents only the `url` parameter. It also says "Embed Videos will be deprecated soon" [T1].
+- Returns (documented example and observed): `version`, `type`, `width`, `height`, `html`, `provider_url`, `provider_name`, `embed_product_id`, `embed_type`. No author, title or caption field [T1].
+- Observed: a made-up video ID under a real username returned HTTP 200 with a normal-looking embed. The endpoint does not check that the video exists.
+- What it truly proves: nothing beyond the URL having the right shape.
 
-The handler fires once, when the sheet goes away. Anything the user does afterwards inside the target app (edit, post, discard) is invisible to our app.
+### A pasted URL is still useful as a selector
 
-### Per target
+With an OAuth token (section 2), the URL tells the backend which post to check: match the Instagram `permalink`, or pass the TikTok video ID to `/v2/video/query/`, which "verifies that the videos belong to the user" [T2]. The proof then comes from the token, not the URL.
 
-| Target | `activityType` | What `completed == true` proves | What it does not prove |
-| --- | --- | --- | --- |
-| Save Video | `UIActivity.ActivityType.saveToCameraRoll` [A5] | The system save-to-library activity ran | Any share at all |
-| Messages | `UIActivity.ActivityType.message` [A5] | The Messages compose activity finished. A 2017 forum report lists Messages among targets where the flag behaved correctly on cancel [A6] | Delivery, recipient, or a public post |
-| Instagram | Third-party extension identifier. The exact string is unconfirmed (not in Apple or Meta docs); log it on the demo phone | That Instagram's extension ended its request | A published story, reel or post. A 2019 forum reply reports Instagram returning `true` "even if cancelled" [A6] |
-| TikTok | Third-party extension identifier, exact string unconfirmed | That TikTok's extension ended its request | A published video. No primary source read today describes TikTok's behaviour |
+## 2. Attendee connects their account (OAuth)
 
-Known cases:
+### Instagram API with Instagram Login
 
-- `completed == true` without a post: Apple Developer Forums thread 77776 reports Reminders, Outlook and WhatsApp (2017) and Instagram and WhatsApp (2019) returning `true` after the user cancelled. No Apple staff reply, no iOS version given [A6]. This is developer testimony, not Apple documentation.
-- `completed == false` with a post: no primary source found. It follows from the mechanism (the handler has already fired before the user acts in the target app), but a concrete case is unconfirmed.
-- "Save Video" then posting by hand from the Photos library looks to our app like a save, not a share.
+- Who can connect: Instagram professional accounts only (Business or Creator). "To use the APIs, your app users must have an Instagram professional account" [M5]. Most attendees have personal accounts and cannot connect at all.
+- Flow: `https://www.instagram.com/oauth/authorize` with scope `instagram_business_basic`, then a code exchange at `https://api.instagram.com/oauth/access_token`, then a long-lived token (60 days) [M6]. "Web or mobile Web is the only platform that currently supports Instagram API with Instagram Login" [M7], so the app opens a web login and the Cloud Function receives the redirect.
+- What the backend reads: `GET https://graph.instagram.com/v27.0/<IG_ID>/media` lists the account's media; each object has `timestamp`, `permalink`, `caption`, `media_type` [M8][M9]. `media_product_type` is "Available for Instagram API with Facebook Login only" [M9].
+- What it truly proves: this account published this media at this time with this caption. It does not prove the media is our generated video unless the backend also compares content.
+- Access without review: Standard Access covers "Instagram professional accounts you own or manage and have added to your app in the App Dashboard"; App Review "Not required" [M6][M7]. The dashboard step: "Add an Instagram account. This account must be public. Multiple accounts can be added for multiple testers" [M10]. A token can also be generated directly in the dashboard with no login flow [M8].
+- Access for real attendees: Advanced Access, which "requires App Review and Business Verification" [M5]. Review duration is not stated on the pages read. Unconfirmed.
+- Setup: Meta developer account, Business-type app with the Instagram product [M10], demo account switched to professional and public and added as tester, one Cloud Function. 1 to 3 hours.
+- Usable in a day for one demo account: yes.
+- Meta now recommends "Instagram API with Unified Login" for new integrations; it requires a business portfolio [M11]. Not needed for the demo.
 
-### SwiftUI `ShareLink` (iOS 16.0+)
+### TikTok Login Kit plus Display API
 
-`ShareLink` has initialisers taking `item` or `items`, `subject`, `message`, `preview` and a label. None takes a completion handler, and the type exposes no callback [A7][A8]. To observe completion from SwiftUI, present `UIActivityViewController` through a `UIViewControllerRepresentable` and set `completionWithItemsHandler`.
+- Flow (web): `https://www.tiktok.com/v2/auth/authorize/` with `client_key`, `scope`, `response_type=code`, `redirect_uri`, `state`. Redirect URIs must be registered, absolute, `https`, static [T3]. Flow (iOS SDK): `TikTokAuthRequest(scopes:redirectURI:)`, where the redirect "must be a universal link"; the app sends the `code` and PKCE verifier to the server [T4]. Access token lifetime 2 hours, refresh token 180 days [T5].
+- Scopes: `user.info.basic` (open_id, display name), `video.list` ("Read a user's public videos on TikTok") [T6][T7]. `username` needs `user.info.profile` [T8].
+- What the backend reads: `POST https://open.tiktokapis.com/v2/video/list/` returns the user's public videos sorted by `create_time` descending; video objects carry `id`, `create_time`, `video_description`, `share_url` [T9][T10]. `POST /v2/video/query/` takes up to 20 video IDs and "verifies that the videos belong to the user" [T2].
+- What it truly proves: this account has a public video with this ID, creation time and description. Private or friends-only posts are not listed.
+- Access without review: sandbox mode lets you "try out integrations" without review; up to 10 target accounts, each one a TikTok account we own and log in with; a target user can take up to an hour to appear; excluded are only the "Content Posting API for public videos" and the Data Portability API [T11]. That the Display API works in sandbox is implied, not stated. Unconfirmed.
+- Access for real attendees: app review. "App review may take several days to two weeks after submission"; it needs a public website with privacy policy and terms and a demo video, and "Apps that are still in development or testing will not be approved" [T12][T13].
+- Setup: TikTok developer app, sandbox, Login Kit with a registered `https` redirect, target user, one Cloud Function. 2 to 4 hours, with the sandbox question open.
+- Usable in a day for one demo account: probably; test the sandbox first.
 
-## 2. Instagram
+## 3. Brand-side lookups (no attendee login)
 
-### Sharing to Stories [M1]
+### Instagram hashtag search
 
-- URL scheme: `instagram-stories://share?source_application=<Facebook App ID>`. Add `instagram-stories` to `LSApplicationQueriesSchemes`.
-- "Beginning in January 2023, you must provide a Facebook AppID to share content to Instagram Stories." Without it the user sees "The app you shared from doesn't currently support sharing to Stories".
-- Content goes on the general pasteboard. Keys shown in the page's samples: `com.instagram.sharedSticker.backgroundImage`, `.stickerImage`, `.backgroundTopColor`, `.backgroundBottomColor`. The data table lists a "Background video asset" (H.264, H.265 or WebM, 1080p, up to 20 seconds, under 50 MB recommended), but the page shows no sample or key name for it. The Reels page uses `com.instagram.sharedSticker.backgroundVideo` [M2]; that the same key works for Stories is unconfirmed by the Stories page.
-- Instagram loads the content "in the story composer so the User can publish it". The user can still discard it.
-- Callback: none documented. The samples call `openURL` with a `nil` completion handler.
-- The page does not say whether the Meta app must be Live. Unconfirmed.
+- Requires App Review for the "Instagram Public Content Access" feature, which "is only available with business verification" [M12][M13].
+- Limits: 30 unique hashtags per rolling 7 days; `recent_media` returns only public media from the last 24 hours; "You cannot request the `username` field"; "Hashtags on Stories are not supported" [M12][M14].
+- What it truly proves: some public account posted with the hashtag. It cannot name the account.
+- Usable in a day: no.
 
-### Sharing to Reels [M2]
+### Posts that tag or mention the brand's account
 
-- URL scheme: `instagram-reels://share`. Add `instagram-reels` to `LSApplicationQueriesSchemes`.
-- Pasteboard keys: `com.instagram.sharedSticker.backgroundVideo` (video data), `com.instagram.sharedSticker.appID` (Meta App ID), optional `com.instagram.sharedSticker.stickerImage`.
-- Video: 3 to 60 seconds, 1080p, H.264, H.265 or WebM, under 50 MB recommended.
-- Requirement: "You must Go Live with your Meta app before your app users can share content". Whether a Development-mode app works for people with a role on it is unconfirmed.
-- Instagram "loads it in the Reels composer, and the user can edit and publish". Callback: none documented.
+- `GET /<IG_ID>/tags` returns media "in which your app user's Instagram professional account has been tagged by another Instagram user". Private media is not returned. It accepts `posted_after`, which is "rolling out gradually" [M15].
+- Caption @mentions: `mentioned_media` needs the media ID, which arrives through a webhook [M16]. Webhooks require the app to be "published or Live", and Advanced Access under Instagram Login [M17]. So caption mentions are not available in a day; photo or video tags can be polled.
+- Permissions: `instagram_business_basic` and `instagram_business_manage_comments`; Standard Access when the brand account is one we own [M18].
+- What it truly proves: a public account published media that tags the brand. Whether the response identifies the posting account, and whether media from accounts with no role on the app is returned under Standard Access, are unconfirmed. Meta warns that under Standard Access "some features might not work properly" [M5].
+- Usable in a day: maybe. Cheap to test once the Meta app exists, because it uses the brand's own token.
 
-### Sharing to Feed [M3]
+### Business Discovery
 
-- iOS paths documented: Document Interaction with a `.ig` or `.igo` file (PNG or JPEG only) and the universal link `https://www.instagram.com/create/story`. No documented iOS path hands a video to the feed composer. Callback: none.
+- `GET /<IG_USER_ID>?fields=business_discovery.username(<USERNAME>)` reads another account's public data and media. Only Business or Creator targets, only with Facebook Login (needs a Facebook Page), permissions `instagram_basic`, `instagram_manage_insights`, `pages_read_engagement` [M19].
+- Proves a named professional account's post exists. Useless for personal accounts. Standard Access behaviour unconfirmed.
 
-### What `UIApplication.open` tells us
+### TikTok
 
-The completion Boolean of `open(_:options:completionHandler:)` reports whether the URL was opened; if no app handles the scheme it is `false` [A9]. It says nothing about what happened inside Instagram.
+- No brand-side hashtag or mention lookup exists for commercial apps in the pages read. The Research API answers "No" to creators, advertisers and commercial users [T14]. The only TikTok route is the user's own OAuth (section 2).
 
-### Registration cost
+## 4. Stories versus Reels and feed
 
-- A Meta developer account and a Meta app give an App ID in minutes. That is enough for the Stories scheme as documented [M1].
-- Going Live: Meta says to switch to Live "after you have completed app development and have completed App Review" [M4]; the App Review page lists app icon, privacy policy URL, category and business email as required settings [M5]. Whether an app that requests no permissions can go Live the same day without business verification is unconfirmed.
+| Check | Reel or feed post | Story |
+| --- | --- | --- |
+| Instagram oEmbed | Supported for public posts | "Stories are not supported" [M1] |
+| Own media via OAuth | `GET /<IG_ID>/media` [M8] | Not in `/media`; separate `GET /<IG_USER_ID>/stories`, documented with Facebook Login permissions, and stories "are only available for 24 hours" [M20][M21]. With an Instagram Login token: unconfirmed |
+| Hashtag search | Public media, last 24 hours | "Hashtags on Stories are not supported" [M12] |
+| Tags and caption mentions | `/tags`, `mentioned_media` | "Mentions on Stories are not supported" [M16][M18] |
+| Story @mention of the brand | Not applicable | Arrives as a direct message to the brand: the `messages` webhook lists the attachment type `story_mention` [M22]. Needs `instagram_business_manage_messages`, a Live app and Advanced Access under Instagram Login [M17][M23] |
 
-## 3. TikTok
+- Polling the brand inbox through the Conversations API works with Standard Access for an account we own [M24]. Whether a story mention is identifiable there is unconfirmed.
+- TikTok: whether TikTok Stories appear in `/v2/video/list/` is unconfirmed.
+- Consequence: the story-mention webhook is the only documented Story check, and it is not available in a day.
 
-### Share Kit for iOS (TikTok OpenSDK) [T1][T2][T3]
+## 5. What each option proves, cost, and one-day usability
 
-- SDK: `https://github.com/tiktok/tiktok-opensdk-ios`, Swift Package or CocoaPods (`TikTokOpenSDKCore`, `TikTokOpenShareSDK`). Latest tag v2.5.0; `main` last pushed 2024-09-04; `Package.swift` sets iOS 12 [T3]. The quickstart says iOS 11 and Xcode 9 [T2].
-- Info.plist: `LSApplicationQueriesSchemes` with `tiktokopensdk`, `tiktoksharesdk`, `snssdk1180`, `snssdk1233`; the client key in `CFBundleURLSchemes` [T2].
-- Request: `TikTokShareRequest(localIdentifiers:mediaType:redirectURI:)`. The video must be in the photo library ("Your app must have access to the user's photo library"), and `redirectURI` is a "Universal link that's used to callback to your application" [T1]. A universal link needs an associated domain we host.
-- Response: `TikTokShareResponse` with `errorCode` and `shareState` [T1][T3]:
-  - `0` / `20000`: "Shared success."
-  - `-2` / `20013`: user cancelled in TikTok.
-  - `20015`: "User saved the shared content as a draft".
-  - `20016`: "Posting failed"; `-3`: "User publish content failed."
-  - `20004`: not logged in; `20007`, `20011`, `20012`: video length, resolution or format rejected.
-- "After a successful sharing session, a dialog will prompt the user to either go back to their app or stay in TikTok." [T1] If the user stays in TikTok, when (or whether) our app receives the response is unconfirmed.
-- Limits of the callback:
-  - It is client-side. The SDK builds the response from the query parameters of the callback URL, checks only that the URL starts with `redirectURI`, and defaults to `.success` / `.noError` when the parameters are missing [T3]. A server cannot trust it.
-  - The docs do not define at which moment "success" is sent (upload started or post public). Unconfirmed.
-  - It says nothing about post visibility or later deletion.
-
-### Registration, review, lead time
-
-- "Create a new app, add the required details, and submit it for review. Upon approval, you will be provided with a client key and client secret" [T2].
-- "App review may take several days to two weeks after submission." and "you will not have access to the APIs until your application has been approved." [T4]
-- Review needs a "fully developed" public website with visible privacy policy and terms, an explanation per product and scope, and at least one end-to-end demo video. "Apps that are still in development or testing will not be approved." [T5]
-- Sandbox: "a restricted environment that allows you to try out integrations" without review; up to 5 sandboxes and 10 target accounts, each a TikTok account we own and log in with; a new target user can take up to an hour to appear. "Sandbox mode does not offer access to Content Posting API for public videos or Data Portability API." [T6] The Share Kit guide lists "Test integration with Sandbox" as a step [T7]. No page read today states how a Share Kit post made with sandbox credentials behaves (visibility, response codes). Unconfirmed.
-
-## 4. Server-side checks
-
-### Instagram hashtag search: not feasible in a day
-
-- Needs the "Instagram Public Content Access" feature, which "requires successful completion of the App Review process before your app can access live data" and "is only available with business verification" [M6][M7].
-- Limits: 30 unique hashtags per 7 days; recent media only from the last 24 hours; "Only returns public photos and videos"; "You cannot request the `username` field" [M7][M8]. Even with access, a post cannot be attributed to an account by username.
-
-### Instagram mentions and tags: limited
-
-- With `instagram_business_basic` and `instagram_business_manage_comments`, an app can find media where our own professional account was tagged or @mentioned (`GET /<IG_ID>/tags`). Standard Access is enough "if your app serves Instagram Professional accounts you own or manage" [M9][M10].
-- Limits: "Mentions on Stories are not supported"; private media is not returned; no webhook is sent when the media's creator is private [M9][M10].
-- Whether this works end to end for posts by non-role accounts while the Meta app is in Development mode is unconfirmed.
-
-### Instagram own-account media read: feasible for one demo account
-
-- Instagram API with Instagram Login serves professional accounts (Business or Creator) [M11]. "My app is only for a business I own or manage": Standard Access, App Review "Not required" [M5]. Standard Access permissions "can only be requested from app users who have a role on the requesting app" [M12].
-- A token generated in the App Dashboard is long-lived (60 days). `GET https://graph.instagram.com/v27.0/<IG_ID>/media` lists the account's media; each media object has `timestamp` and `permalink` [M11][M13].
-- Stories are not in `/media`: "Story IG Media not supported, use the `GET /<IG_USER_ID>/stories` endpoint" [M14]. The stories page documents Facebook Login permissions only, and stories "are only available for 24 hours" [M15]. Reading stories with an Instagram Login token is unconfirmed.
-- `media_product_type` (`FEED`, `STORY`, `REELS`) is "Available for Instagram API with Facebook Login only" [M13]. With Instagram Login, detect a new item by `timestamp` instead.
-- Result: for the demo account, a backend function can confirm that a new reel or feed video appeared after the share started. This does not extend to attendees without Advanced Access and App Review [M5][M12].
-
-### TikTok Display API: possible in sandbox, with caveats
-
-- `POST https://open.tiktokapis.com/v2/video/list/` with scope `video.list` returns "the given user's public TikTok video posts", sorted by `create_time` descending. Video objects carry `create_time`, `video_description` and `share_url` [T8][T9].
-- It needs a Login Kit authorisation from the user. In sandbox, target users can be authorised "if you want to use Login Kit and the other products dependent on it" [T6]. That the Display API works in sandbox is implied, not stated. Unconfirmed.
-- No hashtag-search API was found in the pages read. Other TikTok APIs were not investigated.
-
-## 5. Truly verifiable, only looks verified, setup cost
-
-| Option | What is truly verified | What only looks verified | Setup cost |
-| --- | --- | --- | --- |
-| Share sheet + `completionWithItemsHandler` | The user picked a service and that service reported it finished | "Posted to Instagram/TikTok" | None. About an hour including the SwiftUI wrapper |
-| `ShareLink` | Nothing | Everything | None |
-| Instagram Stories or Reels scheme | Instagram was opened with our video | That the user published | Meta App ID (minutes). Reels also needs a Live Meta app (same-day feasibility unconfirmed). Stories video is capped at 20 seconds |
-| TikTok Share Kit callback | TikTok reported posted, draft, cancelled or failed, on the device | Server-grade proof (the response is unsigned) | TikTok developer app, sandbox, universal link and hosted association file, photo-library save. Production review: several days to two weeks |
-| Instagram own-account media read | A new media object exists on our linked professional account | Proof for any attendee | Meta app (Business type), professional Instagram account added to it, dashboard token, one backend function. 1 to 3 hours |
-| Instagram mentions/tags of a festival account | A public post tagged or @mentioned our account | Story shares; private accounts | As above plus `instagram_business_manage_comments`; Development-mode behaviour unconfirmed |
-| Instagram hashtag search | Public posts with a hashtag in the last 24 hours, without usernames | Attribution to a person | App Review plus business verification. Not in a day |
-| TikTok Display API | A new public video on an authorised account | Anything for non-authorised users | Login Kit plus sandbox target user; production needs review |
+| Option | Truly proves | Does not prove | Setup | Usable in a day, one demo account |
+| --- | --- | --- | --- | --- |
+| Instagram oEmbed on a pasted URL | A public embeddable post exists at the URL | Author, caption, hashtag | None | Yes, but weak and against the stated use limit |
+| TikTok oEmbed on a pasted URL | Nothing | Even existence | None | Yes, but worthless as proof |
+| Instagram OAuth, own media list | This account posted this media at this time with this caption | That it is our video; anything for personal accounts | Meta app, professional public tester account, token, one function. 1 to 3 hours | Yes |
+| TikTok Login Kit plus Display API | This account has this public video, time and description | Private posts; that it is our video | TikTok app, sandbox, redirect, target user. 2 to 4 hours | Probably (sandbox unconfirmed) |
+| Instagram `/tags` on the brand account | A public account tagged the brand in media | Stories; private accounts; possibly the poster's identity | Same Meta app plus one permission | Maybe (Standard Access unconfirmed) |
+| Instagram hashtag search | A public post carries the hashtag | Who posted it; Stories | App Review plus business verification | No |
+| Instagram story-mention webhook | An account mentioned the brand in a story | Nothing for Reels or feed | Live app, Advanced Access | No |
+| Instagram Business Discovery | A named professional account's post exists | Anything for personal accounts | Facebook Login, Page | Unlikely |
 
 ## 6. Ranked recommendation: one phone, live on stage, built in under a day
 
-1. **Share sheet with `completionWithItemsHandler`, wrapped for SwiftUI.** Award points when `completed == true` and `activityType` is not `nil`. Works offline from Meta and TikTok, needs no registration, and cannot fail on stage for an external reason. Name it honestly in the UI and the pitch: "share completed", not "post verified". Do not use `ShareLink`.
-2. **Stretch, the one real check: Instagram own-account media read.** Make the demo phone's Instagram account a professional account linked to our Meta app. After the share, a backend function reads `/<IG_ID>/media` and looks for an item with a `timestamp` after the share started. Use it as an extra "verified on Instagram" state on top of option 1, never as the gate for points, so venue network or a Meta outage cannot break the demo. Share to Reels or feed, not Stories.
-3. **Optional polish: a direct "Share to Instagram" button** using the Stories or Reels scheme. It shortens the on-stage flow but adds no verification. Stories needs only the App ID but caps video at 20 seconds; Reels needs a Live Meta app.
-4. **Only with spare hours: TikTok Share Kit in sandbox.** It has the best client-side signal, but three unknowns sit on the critical path (sandbox behaviour of Share Kit, universal-link setup, first-time portal setup). Keep option 1 as the fallback.
-5. **Do not attempt:** Instagram hashtag search, production TikTok review, or any scheme that claims to verify arbitrary attendees' posts.
+1. **Instagram, connected demo account, check the media list on "verify".** Make the demo Instagram account professional and public and add it as a tester on our Meta app. On "verify", the Cloud Function calls `/<IG_ID>/media` with `caption,permalink,timestamp,media_type` and accepts a media object whose `timestamp` is later than the video's generation time and whose caption contains the hunt's code or hashtag. Share as a Reel or feed post, not a Story. Retry for some seconds: how fast a new reel appears in the list is unconfirmed. This is a true backend verification for that account.
+2. **Spike `/tags` on the brand account for 30 minutes.** Same Meta app. If it returns a post from an account with no role on the app, it is the only path that could reach real attendees without their login, and it is the honest answer to "how does this scale". If it does not, drop it.
+3. **TikTok with Login Kit and `/v2/video/list/` in sandbox, only with spare hours.** Same pattern as option 1. First confirm that a sandbox target user can authorise and that the list call returns data. Keep Instagram as the demo path.
+4. **Pasted URL plus oEmbed: at most a selector or a format check.** Never award points on it. TikTok oEmbed accepts invented IDs.
+5. **Do not attempt in a day:** Instagram hashtag search, the story-mention webhook, production review on either platform, or any claim that arbitrary attendees are verified.
+
+What to say on stage: the verification is real for accounts connected to our app; opening it to every attendee needs Meta App Review with business verification (professional accounts only) and TikTok app review of several days to two weeks.
+
+## 7. iOS side, for context only
+
+The app cannot supply proof, which is why verification sits in the backend.
+
+- `UIActivityViewController.completionWithItemsHandler`: `completed` is "`true` if the service was performed", as reported by the chosen service when the sheet closes [A1]. Developers have reported `true` after a cancel inside Instagram and WhatsApp [A2]. What the user does later in the target app is invisible.
+- SwiftUI `ShareLink` has no completion callback [A3].
+- Instagram's Stories and Reels URL schemes hand over the video and document no callback. Stories needs a Facebook App ID; Reels needs a Live Meta app [M25][M26].
+- TikTok Share Kit returns a response that separates posted, draft, cancelled and failed, but the SDK builds it from unsigned callback-URL parameters and defaults to success when they are missing [T15][T16]. A backend cannot trust it.
 
 ## Unconfirmed items
 
-- Exact `activityType` strings for Instagram's and TikTok's share extensions.
-- That `completeRequest` on an extension always surfaces as `completed == true`, and any concrete `completed == false` with a post.
-- Current (2026) behaviour of Instagram's and TikTok's share extensions on cancel; the only report is from 2019.
-- Pasteboard key for a Stories background video.
-- Whether the Stories scheme needs a Live Meta app, whether the Reels scheme works for role users in Development mode, and whether a permission-less Meta app can go Live the same day.
-- Share Kit behaviour with sandbox credentials; when the Share Kit success response is sent; what happens if the user stays in TikTok.
-- Display API in sandbox; reading stories with an Instagram Login token; mentions/tags from non-role accounts in Development mode.
+- How long Meta App Review and business verification take.
+- Whether `/tags` under Standard Access returns media from accounts with no role on the app, and whether it identifies the poster.
+- Reading stories with an Instagram Login token; whether story mentions are identifiable through the Conversations API.
+- How quickly a new reel appears in `/<IG_ID>/media`.
+- Display API and Login Kit behaviour in TikTok sandbox; whether TikTok Stories appear in `/v2/video/list/`.
+- Business Discovery under Standard Access.
+- The oEmbed observations are today's behaviour of live endpoints; only the field lists are documented.
 
 ## Sources
 
-Apple Developer Documentation (no page dates; availability as listed on each page):
+Meta for Developers (API samples use Graph API v27.0; pages carry no date unless noted):
 
-- [A1] `UIActivityViewController.CompletionWithItemsHandler`, iOS 8.0+: https://developer.apple.com/documentation/uikit/uiactivityviewcontroller/completionwithitemshandler-swift.typealias
-- [A2] `completionWithItemsHandler` property: https://developer.apple.com/documentation/uikit/uiactivityviewcontroller/completionwithitemshandler-swift.property
-- [A3] `UIActivity.activityDidFinish(_:)`: https://developer.apple.com/documentation/uikit/uiactivity/activitydidfinish(_:)
-- [A4] `NSExtensionContext.completeRequest(returningItems:completionHandler:)` and `cancelRequest(withError:)`: https://developer.apple.com/documentation/foundation/nsextensioncontext
-- [A5] `UIActivity.ActivityType` constants: https://developer.apple.com/documentation/uikit/uiactivity/activitytype-swift.struct
-- [A6] Apple Developer Forums thread 77776 (posts from May 2017 and January 2019; developer reports, no Apple reply): https://developer.apple.com/forums/thread/77776
-- [A7] `ShareLink`, iOS 16.0+: https://developer.apple.com/documentation/swiftui/sharelink
-- [A8] `ShareLink.init(item:subject:message:preview:)`: https://developer.apple.com/documentation/swiftui/sharelink/init(item:subject:message:preview:)
-- [A9] `UIApplication.open(_:options:completionHandler:)`: https://developer.apple.com/documentation/uikit/uiapplication/open(_:options:completionhandler:)
-
-Meta for Developers (no page dates; API samples use Graph API v27.0):
-
-- [M1] Sharing to Stories: https://developers.facebook.com/documentation/instagram-platform/sharing-to-stories
-- [M2] Instagram Sharing to Reels From iOS: https://developers.facebook.com/documentation/ios/sharing-to-reels-instagram
-- [M3] Sharing to Feed: https://developers.facebook.com/documentation/instagram-platform/sharing-to-feed
-- [M4] App Modes: https://developers.facebook.com/docs/development/build-and-test/app-modes
-- [M5] App Review for Instagram API: https://developers.facebook.com/documentation/instagram-platform/app-review
-- [M6] Instagram Public Content Access feature: https://developers.facebook.com/docs/features-reference/instagram-public-content-access
-- [M7] IG Hashtag Search: https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-hashtag-search
-- [M8] IG Hashtag recent media: https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-hashtag/recent-media
-- [M9] Mentions, Instagram API with Instagram Login: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/mentions
-- [M10] IG User tags: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/tags
-- [M11] Get started with Instagram API with Instagram Login: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started
-- [M12] Access Levels: https://developers.facebook.com/docs/graph-api/overview/access-levels
-- [M13] IG Media reference: https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media
-- [M14] IG User media: https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
-- [M15] IG User stories: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/stories
+- [M1] Embed an Instagram Post: https://developers.facebook.com/documentation/instagram-platform/oembed
+- [M2] Blog, "Introducing Tokenless Access to Meta oEmbed APIs", 2026-06-15: https://developers.facebook.com/blog/post/2026/06/15/tokenless-access-to-meta-oembed-apis/
+- [M3] Graph API reference, Instagram oEmbed: https://developers.facebook.com/docs/graph-api/reference/instagram-oembed
+- [M4] Blog, "oEmbed Updates", 2025-04-08, updated 2025-10-08: https://developers.facebook.com/blog/post/2025/04/08/oembed-updates/
+- [M5] Instagram Platform overview: https://developers.facebook.com/documentation/instagram-platform/overview
+- [M6] Business Login for Instagram: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login
+- [M7] App Review for Instagram API: https://developers.facebook.com/documentation/instagram-platform/app-review
+- [M8] Get started with Instagram API with Instagram Login: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started
+- [M9] IG Media reference: https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media
+- [M10] Create a Meta app for the Instagram API: https://developers.facebook.com/documentation/instagram-platform/create-an-instagram-app
+- [M11] Instagram API with Unified Login: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login
+- [M12] Hashtag Search guide: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/hashtag-search
+- [M13] Instagram Public Content Access feature: https://developers.facebook.com/docs/features-reference/instagram-public-content-access
+- [M14] IG Hashtag recent media: https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-hashtag/recent-media
+- [M15] IG User tags: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/tags
+- [M16] IG User mentioned media: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/mentioned_media
+- [M17] Set up Instagram Webhooks: https://developers.facebook.com/documentation/instagram-platform/webhooks/setup
+- [M18] Mentions, Instagram API with Instagram Login: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/mentions
+- [M19] IG User Business Discovery: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/business_discovery
+- [M20] IG User media: https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+- [M21] IG User stories: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/stories
+- [M22] Instagram webhook notification examples: https://developers.facebook.com/documentation/instagram-platform/webhooks/examples
+- [M23] Instagram webhook fields and permissions: https://developers.facebook.com/documentation/instagram-platform/webhooks/fields
+- [M24] Get Conversations: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/conversations-api
+- [M25] Sharing to Stories: https://developers.facebook.com/documentation/instagram-platform/sharing-to-stories
+- [M26] Instagram Sharing to Reels From iOS: https://developers.facebook.com/documentation/ios/sharing-to-reels-instagram
 
 TikTok for Developers (page dates as shown on each page):
 
-- [T1] Share Kit iOS quickstart, last updated November 26, 2026: https://developers.tiktok.com/doc/share-kit-ios-quickstart-v2
-- [T2] Mobile SDK iOS quickstart, last updated November 30, 2026: https://developers.tiktok.com/doc/mobile-sdk-ios-quickstart
-- [T3] TikTok OpenSDK for iOS source, tag v2.5.0, `Sources/TikTokOpenShareSDK/Public/TikTokShareResponse.swift` and `Package.swift`: https://github.com/tiktok/tiktok-opensdk-ios
-- [T4] Getting started FAQ, last updated November 30, 2026: https://developers.tiktok.com/doc/getting-started-faq
-- [T5] App Review Guidelines, last updated November 30, 2026: https://developers.tiktok.com/doc/app-review-guidelines
-- [T6] Add a Sandbox, last updated November 30, 2026: https://developers.tiktok.com/doc/add-a-sandbox
-- [T7] Content Publishing overview (no date shown): https://developers.tiktok.com/doc/content-publishing-landing
-- [T8] Display API, List Videos, last updated November 26, 2026: https://developers.tiktok.com/doc/tiktok-api-v2-video-list
-- [T9] Video Object, last updated November 26, 2026: https://developers.tiktok.com/doc/tiktok-api-v2-video-object
+- [T1] Embed Videos (oEmbed), last updated November 26, 2026: https://developers.tiktok.com/doc/embed-videos
+- [T2] Display API, Query Videos, last updated November 26, 2026: https://developers.tiktok.com/doc/tiktok-api-v2-video-query
+- [T3] Login Kit for Web, last updated November 26, 2026: https://developers.tiktok.com/doc/login-kit-web
+- [T4] Login Kit iOS quickstart, last updated November 26, 2026: https://developers.tiktok.com/doc/login-kit-ios-quickstart
+- [T5] User access token management, last updated November 30, 2026: https://developers.tiktok.com/doc/oauth-user-access-token-management
+- [T6] Scopes reference (no date shown): https://developers.tiktok.com/doc/tiktok-api-scopes
+- [T7] Display API overview, last updated November 26, 2026: https://developers.tiktok.com/doc/display-api-overview
+- [T8] Get User Info, last updated November 25, 2026: https://developers.tiktok.com/doc/tiktok-api-v2-get-user-info
+- [T9] Display API, List Videos, last updated November 26, 2026: https://developers.tiktok.com/doc/tiktok-api-v2-video-list
+- [T10] Video Object, last updated November 26, 2026: https://developers.tiktok.com/doc/tiktok-api-v2-video-object
+- [T11] Add a Sandbox, last updated November 30, 2026: https://developers.tiktok.com/doc/add-a-sandbox
+- [T12] Getting started FAQ, last updated November 30, 2026: https://developers.tiktok.com/doc/getting-started-faq
+- [T13] App Review Guidelines, last updated November 30, 2026: https://developers.tiktok.com/doc/app-review-guidelines
+- [T14] Research API FAQ, last updated September 1, 2026: https://developers.tiktok.com/doc/research-api-faq
+- [T15] Share Kit iOS quickstart, last updated November 26, 2026: https://developers.tiktok.com/doc/share-kit-ios-quickstart-v2
+- [T16] TikTok OpenSDK for iOS source, tag v2.5.0, `Sources/TikTokOpenShareSDK/Public/TikTokShareResponse.swift`: https://github.com/tiktok/tiktok-opensdk-ios
+
+Apple Developer:
+
+- [A1] `UIActivityViewController.CompletionWithItemsHandler`, iOS 8.0+: https://developer.apple.com/documentation/uikit/uiactivityviewcontroller/completionwithitemshandler-swift.typealias
+- [A2] Apple Developer Forums thread 77776 (posts from May 2017 and January 2019; developer reports, no Apple reply): https://developer.apple.com/forums/thread/77776
+- [A3] `ShareLink`, iOS 16.0+: https://developer.apple.com/documentation/swiftui/sharelink
