@@ -24,13 +24,17 @@ struct TabsView: View {
     @State private var alert: String?
 
     var body: some View {
-        NavigationStack {
-            Text(tab.rawValue)
-                .font(.largeTitle.weight(.semibold))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .navigationDestination(item: $scanned) { StatuetteScreen(statuette: $0, scanned: true) }
+        // The bar sits below the stack, not in a safe area inset: a NavigationStack does not pass that inset on,
+        // so the ends of scrolling screens would stay hidden behind the bar.
+        VStack(spacing: 0) {
+            NavigationStack {
+                Text(tab.rawValue)
+                    .font(.largeTitle.weight(.semibold))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .navigationDestination(item: $scanned) { StatuetteScreen(statuette: $0, scanned: true) }
+            }
+            bar
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { bar }
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) {}
     }
 
