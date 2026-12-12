@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { collection, doc, limit, onSnapshot, orderBy, query, where, type Timestamp } from "firebase/firestore";
-import { AgeBandsAndTiers, Bars, FestivalMap, Header, Hero, Num, TierName, Track } from "@/components/dashboard";
+import { AgeBandsAndTiers, Bars, Header, Hero, Num, TierName, Track, ZoomableMap } from "@/components/dashboard";
 import { TIERS, type Counter, type Position, type Share } from "@/contract/types";
 import { stored, webFirestore } from "@/lib/firebase-web";
 
@@ -95,7 +95,10 @@ export function BrandDashboard({
             <AgeBandsAndTiers counter={counter} />
             <div className="card">
               <h2>Where your scans happen</h2>
-              <FestivalMap spots={statuettes.map((s) => ({ ...s, scans: counter.statuettes?.[s.id]?.scans ?? 0 }))} />
+              <ZoomableMap
+                title={`${name}: scans at your statuettes`}
+                spots={statuettes.map((s) => ({ ...s, scans: counter.statuettes?.[s.id]?.scans ?? 0 }))}
+              />
             </div>
           </div>
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
-import { AgeBandsAndTiers, Bars, FestivalMap, Header, Hero, Num, TierName, fmt, useChanges } from "@/components/dashboard";
+import { AgeBandsAndTiers, Bars, Header, Hero, Num, TierName, ZoomableMap, fmt, useChanges } from "@/components/dashboard";
 import { TIERS, type ChallengeKind, type Counter, type Position } from "@/contract/types";
 import { stored, webFirestore } from "@/lib/firebase-web";
 import { ORGANISER, scansByBrand, withCounts } from "@/lib/organiser";
@@ -66,7 +66,8 @@ export function OrganiserDashboard({
             <div className="card">
               <h2>Scan heat</h2>
               {/* Most scanned last, so their glows and counts sit on top. */}
-              <FestivalMap
+              <ZoomableMap
+                title="Organiser: scans at every statuette"
                 spots={rows
                   .map((s, i) => ({ ...s, name: s.brandId ? (nameOf.get(s.brandId) ?? s.brandId) : "Organiser", quiet: i >= MAP_COUNTS }))
                   .reverse()}
