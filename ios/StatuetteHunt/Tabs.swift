@@ -21,7 +21,7 @@ struct TabsView: View {
 
     var body: some View {
         Text(tab.rawValue)
-            .font(.largeTitle.bold())
+            .font(.largeTitle.weight(.semibold))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .bottom, spacing: 0) { bar }
     }
@@ -35,7 +35,7 @@ struct TabsView: View {
             tabButton(.points)
         }
         .padding(.top, 8)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
         .background(Color.huntPanel)
         // Like the system tab bar, the labels stop growing before they no longer fit five across.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -43,7 +43,7 @@ struct TabsView: View {
 
     private func tabButton(_ item: HuntTab) -> some View {
         Button { tab = item } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: 4) {
                 Image(systemName: item.symbol)
                     .symbolVariant(tab == item ? .fill : .none)
                     .font(.title3)
@@ -61,19 +61,19 @@ struct TabsView: View {
     /// Raised above the bar. It has no action yet: the scan ticket opens the NFC session from here.
     private var scanButton: some View {
         Button {} label: {
-            VStack(spacing: 2) {
+            VStack(spacing: 4) {
                 Text("NFC")
-                    .font(.footnote.weight(.heavy))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.huntBackground)
-                    .frame(width: 58, height: 58)
+                    .frame(width: 56, height: 56)
                     .background(Color.huntPink, in: Circle())
-                    .overlay(Circle().stroke(Color.huntBackground, lineWidth: 5).padding(-2.5))
+                    .overlay(Circle().stroke(Color.huntBackground, lineWidth: 4).padding(-2))
                 Text("Scan")
-                    .font(.caption2.bold())
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.huntPink)
             }
             .frame(maxWidth: .infinity)
-            .padding(.top, -26)
+            .padding(.top, -24)
         }
         .accessibilityLabel("Scan a statuette")
     }

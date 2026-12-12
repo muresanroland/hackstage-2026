@@ -22,16 +22,16 @@ struct OnboardingView: View {
         ScrollView {
             VStack(spacing: 16) {
                 Text("Nibiru Hunt")
-                    .font(.largeTitle.bold())
+                    .font(.largeTitle.weight(.semibold))
                 Text("Find the statuettes. Pick a nickname and your age band to start.")
                     .foregroundStyle(.secondary)
                 TextField("Nickname", text: $nickname)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .padding(14)
-                    .background(Color.huntPanel, in: RoundedRectangle(cornerRadius: 14))
+                    .padding(16)
+                    .background(Color.huntPanel, in: RoundedRectangle(cornerRadius: 12))
                     .onChange(of: nickname) { nickname = String(nickname.prefix(16)) }
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(ageBands, id: \.self) { band in
                         let selected = ageBand == band
                         Button { ageBand = band } label: {
@@ -40,9 +40,9 @@ struct OnboardingView: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.5)
                                 .frame(maxWidth: .infinity)
-                                .padding(14)
+                                .padding(16)
                                 .foregroundStyle(selected ? Color.huntBackground : .primary)
-                                .background(selected ? Color.huntPink : .huntPanel, in: RoundedRectangle(cornerRadius: 14))
+                                .background(selected ? Color.huntPink : .huntPanel, in: RoundedRectangle(cornerRadius: 12))
                         }
                         .accessibilityLabel("Age band " + band.replacingOccurrences(of: "-", with: " to ").replacingOccurrences(of: "+", with: " and over"))
                         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -58,8 +58,8 @@ struct OnboardingView: View {
                 }
             }
             .multilineTextAlignment(.center)
-            .padding(18)
-            .padding(.top, 30)
+            .padding(20)
+            .padding(.top, 32)
         }
         .safeAreaInset(edge: .bottom) {
             Button(action: start) {
@@ -68,13 +68,13 @@ struct OnboardingView: View {
                 }
                 .font(.headline)
                 .frame(maxWidth: .infinity)
-                .padding(15)
+                .padding(16)
                 .foregroundStyle(Color.huntBackground)
-                .background(Color.huntPink, in: RoundedRectangle(cornerRadius: 16))
+                .background(Color.huntPink, in: RoundedRectangle(cornerRadius: 12))
             }
             .disabled(validNickname(nickname) == nil || ageBand == nil || saving)
             .opacity(validNickname(nickname) == nil || ageBand == nil ? 0.45 : 1)
-            .padding(18)
+            .padding(20)
             .background(Color.huntBackground)
         }
     }

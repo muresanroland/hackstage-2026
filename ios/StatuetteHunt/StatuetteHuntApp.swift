@@ -47,10 +47,10 @@ struct RootView: View {
     }
 }
 
-/// The colours of layout A of the screens prototype.
+/// The colours of the screens prototype (`prototypes/ios-screens.html`): a near-grey night ramp and one pink accent.
 extension Color {
-    static let huntBackground = Color(red: 0.07, green: 0.04, blue: 0.11)
-    static let huntPanel = Color(red: 0.11, green: 0.07, blue: 0.16)
+    static let huntBackground = Color(red: 0.07, green: 0.07, blue: 0.09)
+    static let huntPanel = Color(red: 0.09, green: 0.09, blue: 0.11)
     static let huntPink = Color(red: 1, green: 0.31, blue: 0.69)
 }
 
