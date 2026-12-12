@@ -17,8 +17,8 @@ import type {
   VerifyShareAnswer,
 } from "./types";
 
-const TIERS: Tier[] = ["bronze", "silver", "gold"];
-const POINTS: Record<Tier, number> = { bronze: 100, silver: 250, gold: 500 };
+export const TIERS: Tier[] = ["bronze", "silver", "gold"];
+export const POINTS: Record<Tier, number> = { bronze: 100, silver: 250, gold: 500 };
 /** Bonus points when the claimed count reaches the key. */
 const MILESTONES: Record<number, number> = { 5: 500, 10: 1000, 100: 2500 };
 
@@ -61,7 +61,7 @@ export type VerifyShareDecision =
 
 const tierAfter = (tier: Tier | null): Tier | undefined => TIERS[tier ? TIERS.indexOf(tier) + 1 : 0];
 
-const nextChallenge = (statuette: Statuette, tier: Tier | null): NextChallenge | null => {
+export const nextChallenge = (statuette: Statuette, tier: Tier | null): NextChallenge | null => {
   const next = tierAfter(tier);
   if (!next || !statuette.challenges[next].released) return null;
   const { kind, title, line, video } = statuette.challenges[next];
