@@ -7,6 +7,8 @@ The two throwaway prototypes the demo's design was decided on, cut down to the c
 | `dashboards.html` | The brand dashboard and the organiser dashboard | The scoreboard layout (the numbers lead), with the map card opening into a modal that zooms and drags | `hackstage-2026-afr.11` |
 | `ios-screens.html` | The iOS app's screens and the stage path | Five tabs with Scan in the middle, the full-screen map, the astronaut tier look, the named share buttons | `hackstage-2026-afr.12` |
 
+Both share one look (`hackstage-2026-bfp`): a near-grey night ramp, pink as the only accent, the site map as the one place with colour, and the tier track (three dots, filled up to the tier) wherever a tier is shown. The dashboards load Space Grotesk and Space Mono from Google Fonts and fall back to the system font offline.
+
 The white bar at the bottom of each page is the prototype's, not part of the design:
 
 - **Dashboards**: the "Brand / Organiser" tabs in the header switch the dashboard. Key 1 simulates the stage scan, key 2 the gold completion and the verified share, key 0 resets.
