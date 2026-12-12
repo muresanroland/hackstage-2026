@@ -10,7 +10,7 @@ All sources were read on 2026-12-12. Each claim carries a source tag such as [M1
 - **Connecting the account by OAuth is the one real proof.** With the attendee's token the backend can list that account's own posts with timestamp and caption. Both platforms allow this without review for accounts attached to our developer app (Meta: Standard Access for role accounts; TikTok: sandbox target users).
 - **For real attendees, OAuth needs review.** Meta: App Review plus business verification, and only Instagram professional accounts can connect. TikTok: app review, "several days to two weeks".
 - **Brand-side lookups are narrow.** Instagram hashtag search needs App Review and returns no usernames. Reading posts that tag the brand account is possible with the brand's own token. TikTok has no brand-side lookup for commercial apps.
-- **Stories are close to unverifiable.** They are excluded from oEmbed, hashtag search, tag and mention lookups, and the normal media list. For the demo, share as a Reel or feed post.
+- **Stories are close to unverifiable.** They are excluded from oEmbed, hashtag search, tag and mention lookups, and the normal media list. A share that must be verified has to be a Reel or feed post. (Decided later, in "What is the run-of-show on stage, and what is the fallback?": the demo posts a story, and its Verify is a stub that checks nothing.)
 
 ## 1. Attendee pastes the post URL (oEmbed)
 
