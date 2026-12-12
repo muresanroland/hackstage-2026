@@ -8,6 +8,24 @@ func nextMilestone(_ claimed: Int) -> (claimed: Int, bonus: Int) {
     milestones.first { $0.claimed > claimed } ?? milestones[milestones.count - 1]
 }
 
+/// "x/y claimed" towards the next milestone, its bonus, and a bar. On the Points and Collection tabs.
+struct MilestoneProgress: View {
+    let claimed: Int
+
+    var body: some View {
+        let milestone = nextMilestone(claimed)
+        VStack(spacing: 8) {
+            HStack {
+                Text("\(claimed)/\(milestone.claimed) claimed")
+                Spacer()
+                Text("+\(milestone.bonus.formatted()) points").foregroundStyle(.secondary)
+            }
+            ProgressView(value: Double(min(claimed, milestone.claimed)), total: Double(milestone.claimed))
+                .tint(.primary)
+        }
+    }
+}
+
 extension Reward {
     /// The points still needed to afford it; 0 means it can be redeemed.
     func missing(_ balance: Int) -> Int { max(0, price - balance) }
@@ -45,18 +63,11 @@ struct PointsView: View {
     }
 
     private func balanceCard(_ attendee: Attendee) -> some View {
-        let milestone = nextMilestone(attendee.claimed)
-        return VStack(spacing: 8) {
+        VStack(spacing: 8) {
             Text("Your points").foregroundStyle(.secondary)
             Text(attendee.balance, format: .number)
                 .font(.system(size: 56, weight: .semibold))
-            HStack {
-                Text("\(attendee.claimed)/\(milestone.claimed) claimed")
-                Spacer()
-                Text("+\(milestone.bonus.formatted()) points").foregroundStyle(.secondary)
-            }
-            ProgressView(value: Double(min(attendee.claimed, milestone.claimed)), total: Double(milestone.claimed))
-                .tint(.primary)
+            MilestoneProgress(claimed: attendee.claimed)
         }
         .padding(16)
         .background(Color.huntPanel, in: RoundedRectangle(cornerRadius: 16))

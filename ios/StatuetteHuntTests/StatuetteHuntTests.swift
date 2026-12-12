@@ -94,6 +94,7 @@ final class StatuetteHuntTests: XCTestCase {
         XCTAssertEqual(store.hints["h7k2q9"], Position(x: 31, y: 65))
         XCTAssertEqual(store.attendee?.pointsEarned, 450)
         XCTAssertEqual(store.attendee?.claimed, 2)
+        XCTAssertEqual(store.statuettes.keys.sorted(), ["S001", "S002"])
         XCTAssertEqual(store.attendeeId, "sample-attendee")
         XCTAssertEqual(store.rewards.map(\.id), ["drink", "merch", "backstage"])
     }
@@ -153,6 +154,29 @@ final class StatuetteHuntTests: XCTestCase {
         )
         claimed.tier = nil
         XCTAssertEqual(unclaimedHints(hints, statuettes: [claimed.statuetteId: claimed]), hints)
+    }
+
+    func testTheCollectionListsTheClaimedStatuettesAndCountsTheOthers() async throws {
+        let store = AttendeeStore.sample(onboarded: true)
+        try await store.listen(attendeeId: "sample-attendee")
+        var scanned = MyStatuette.sampleOrion
+        scanned.statuetteId = "S003"
+        scanned.hintId = "h0"
+        scanned.tier = nil
+        let statuettes = store.statuettes.merging(["S003": scanned]) { $1 }
+        let claimed = claimedStatuettes(statuettes)
+        XCTAssertEqual(claimed.map(\.name), ["Vega", "Orion"])
+        XCTAssertEqual(claimed.count, store.attendee?.claimed)
+        XCTAssertEqual(claimed.map { $0.next != nil }, [true, false], "Only Vega has a challenge available")
+        XCTAssertEqual(store.hints.count, 100)
+        XCTAssertEqual(unclaimedHints(store.hints, statuettes: statuettes).count, 98)
+    }
+
+    func testTheSampleStatuettesAreTheContractSamples() throws {
+        let vega: ScanAnswer = try routeAnswer(sample("scan-offered-gold"), status: 200)
+        let orion: ScanAnswer = try routeAnswer(sample("scan-offered-nothing"), status: 200)
+        XCTAssertEqual(vega.statuette, .sampleVega)
+        XCTAssertEqual(orion.statuette, .sampleOrion)
     }
 
     func testThePreviewsVerifyShareAnswerIsTheContractSample() throws {

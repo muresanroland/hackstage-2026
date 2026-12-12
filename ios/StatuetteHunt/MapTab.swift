@@ -1,9 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// The hints to draw: a claimed statuette is shown by its pin instead, so its hint is left out.
+/// The attendee's claimed statuettes, in statuette id order: the Map tab's pins and the Collection tab's rows.
+func claimedStatuettes(_ statuettes: [String: MyStatuette]) -> [MyStatuette] {
+    statuettes.values.filter { $0.tier != nil }.sorted { $0.statuetteId < $1.statuetteId }
+}
+
+/// The hints of the statuettes not claimed: a claimed statuette is shown by its pin instead, so its hint is left out.
 func unclaimedHints(_ hints: [String: Position], statuettes: [String: MyStatuette]) -> [String: Position] {
-    let claimed = Set(statuettes.values.filter { $0.tier != nil }.map(\.hintId))
+    let claimed = Set(claimedStatuettes(statuettes).map(\.hintId))
     return hints.filter { !claimed.contains($0.key) }
 }
 
@@ -18,7 +23,7 @@ struct MapTab: View {
     @State private var legendOpen = false
 
     var body: some View {
-        let pins = statuettes.values.filter { $0.tier != nil }.sorted { $0.statuetteId < $1.statuetteId }
+        let pins = claimedStatuettes(statuettes)
         ZoomableMap(marks: MapMarks(
             hints: unclaimedHints(hints, statuettes: statuettes),
             pins: pins,
@@ -210,22 +215,8 @@ private final class MapScrollView: UIScrollView, UIScrollViewDelegate {
 }
 
 #Preview("100 hints, two claimed") {
-    let vega = MyStatuette(
-        statuetteId: "S001", hintId: "h0", name: "Vega", brandId: "coca-cola", brandName: "Coca-Cola", tier: .silver,
-        completed: [],
-        next: NextChallenge(
-            tier: .gold, kind: .videoShare, title: "Your video with the astronaut",
-            line: "Take a selfie, get your video with the astronaut, and share it.", points: 500, video: "coca-cola-nibiru"
-        ),
-        position: Position(x: 31, y: 65), scans: 3
-    )
-    let orion = MyStatuette(
-        statuetteId: "S002", hintId: "h1", name: "Orion", brandId: "coca-cola", brandName: "Coca-Cola", tier: .bronze,
-        completed: [], next: nil, position: Position(x: 57, y: 33), scans: 1
-    )
-    let hints = Dictionary(uniqueKeysWithValues: (0..<100).map { i in
-        ("h\(i)", Position(x: 10 + Double(i * 37 % 76), y: 20 + Double(i * 61 % 76)))
-    })
-    return NavigationStack { MapTab(hints: hints, statuettes: ["S001": vega, "S002": orion]) }
+    let store = AttendeeStore.sample(onboarded: true)
+    return NavigationStack { MapTab(hints: store.hints, statuettes: store.statuettes) }
+        .task { try? await store.listen(attendeeId: "sample-attendee") }
         .preferredColorScheme(.dark)
 }

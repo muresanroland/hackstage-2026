@@ -237,23 +237,10 @@ extension View {
     }
 }
 
-// Sample data for the previews: Vega is the stage statuette, held at silver with its gold Video share next.
-
-private let vega = MyStatuette(
-    statuetteId: "S001", hintId: "h7k2q9", name: "Vega", brandId: "coca-cola", brandName: "Coca-Cola", tier: .silver,
-    completed: [
-        CompletedChallenge(tier: .bronze, kind: .photo, title: "Photo with the astronaut", at: .now.addingTimeInterval(-7200)),
-        CompletedChallenge(tier: .silver, kind: .quiz, title: "Coca-Cola quiz", at: .now.addingTimeInterval(-3600)),
-    ],
-    next: NextChallenge(
-        tier: .gold, kind: .videoShare, title: "Your video with the astronaut",
-        line: "Take a selfie, get your video with the astronaut, and share it.", points: 500, video: "coca-cola-nibiru"
-    ),
-    position: Position(x: 31, y: 65), scans: 3
-)
+// Sample data for the previews besides `MyStatuette.sampleVega`: Vega after its gold Video share, Orion before the claim.
 
 private var vegaAtGold: MyStatuette {
-    var statuette = vega
+    var statuette = MyStatuette.sampleVega
     statuette.tier = .gold
     statuette.completed.append(CompletedChallenge(
         tier: .gold, kind: .videoShare, title: "Your video with the astronaut", video: "coca-cola-nibiru", at: .now
@@ -269,7 +256,7 @@ private let unclaimed = MyStatuette(
     position: nil, scans: 1
 )
 
-#Preview("Scanned, a challenge to start") { NavigationStack { StatuetteScreen(statuette: vega, start: {}) }.preferredColorScheme(.dark) }
+#Preview("Scanned, a challenge to start") { NavigationStack { StatuetteScreen(statuette: .sampleVega, start: {}) }.preferredColorScheme(.dark) }
 #Preview("Challenge completed") { NavigationStack { StatuetteScreen(statuette: vegaAtGold, start: {}) }.preferredColorScheme(.dark) }
-#Preview("Reached without a scan") { NavigationStack { StatuetteScreen(statuette: vega, start: nil) }.preferredColorScheme(.dark) }
+#Preview("Reached without a scan") { NavigationStack { StatuetteScreen(statuette: .sampleVega, start: nil) }.preferredColorScheme(.dark) }
 #Preview("Before the claim") { NavigationStack { StatuetteScreen(statuette: unclaimed, start: {}) }.preferredColorScheme(.dark) }

@@ -163,7 +163,8 @@ final class AttendeeStore {
     )
 
     /// The demo attendee with `points` as balance and points earned, ranked 2,150th (1,300th from 950 points earned,
-    /// after the stage's gold completion), and the seeded rewards.
+    /// after the stage's gold completion), their two statuettes (Vega at silver with its gold Video share next,
+    /// Orion at bronze), 100 hints and the seeded rewards.
     static func sample(onboarded: Bool, points: Int = 450) -> AttendeeStore {
         AttendeeStore(
             signIn: { "sample-attendee" },
@@ -171,8 +172,12 @@ final class AttendeeStore {
             onboard: { _, _, _ in },
             updates: { _ in
                 AsyncThrowingStream { continuation in
-                    continuation.yield(.hints(["h7k2q9": Position(x: 31, y: 65)]))
+                    let others = (0..<98).map { i in ("h\(i)", Position(x: 10 + Double(i * 37 % 76), y: 20 + Double(i * 61 % 76))) }
+                    continuation.yield(.hints(Dictionary(uniqueKeysWithValues: others).merging(
+                        ["h7k2q9": Position(x: 31, y: 65), "h3m8x1": Position(x: 57, y: 33)]
+                    ) { $1 }))
                     continuation.yield(.attendee(Attendee(nickname: "nova", ageBand: "25-34", balance: points, pointsEarned: points, claimed: 2)))
+                    continuation.yield(.statuettes(["S001": .sampleVega, "S002": .sampleOrion]))
                     continuation.yield(.rewards([
                         Reward(id: "drink", name: "A drink", price: 300, brandId: "ursus", offeredBy: "Ursus"),
                         Reward(id: "merch", name: "Festival merch", price: 800, brandId: "coca-cola", offeredBy: "Coca-Cola"),
@@ -220,4 +225,28 @@ final class AttendeeStore {
         let (data, response) = try await URLSession.shared.data(for: request)
         return try routeAnswer(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
+}
+
+/// The demo attendee's statuettes in the sample store, as contract/samples/scan-offered-gold.json and scan-offered-nothing.json have them.
+extension MyStatuette {
+    static let sampleVega = MyStatuette(
+        statuetteId: "S001", hintId: "h7k2q9", name: "Vega", brandId: "coca-cola", brandName: "Coca-Cola", tier: .silver,
+        completed: [
+            CompletedChallenge(tier: .bronze, kind: .photo, title: "Photo with the astronaut", at: Date(timeIntervalSince1970: 1_797_084_300)),
+            CompletedChallenge(tier: .silver, kind: .quiz, title: "Coca-Cola quiz", at: Date(timeIntervalSince1970: 1_797_088_800)),
+        ],
+        next: NextChallenge(
+            tier: .gold, kind: .videoShare, title: "Your video with the astronaut",
+            line: "Take a selfie, get your video with the astronaut, and share it.", points: 500, video: "coca-cola-nibiru"
+        ),
+        position: Position(x: 31, y: 65), scans: 3
+    )
+
+    static let sampleOrion = MyStatuette(
+        statuetteId: "S002", hintId: "h3m8x1", name: "Orion", brandId: "coca-cola", brandName: "Coca-Cola", tier: .bronze,
+        completed: [
+            CompletedChallenge(tier: .bronze, kind: .photo, title: "Photo with the astronaut", at: Date(timeIntervalSince1970: 1_797_084_300)),
+        ],
+        next: nil, position: Position(x: 57, y: 33), scans: 2
+    )
 }
