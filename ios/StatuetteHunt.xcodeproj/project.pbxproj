@@ -10,6 +10,7 @@
 		5A0000000000000000000101 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000902 /* FirebaseAuth */; };
 		5A0000000000000000000102 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000903 /* FirebaseFirestore */; };
 		5A0000000000000000000103 /* samples in Resources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000303 /* samples */; };
+		5A0000000000000000000104 /* festival-map.png in Resources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000304 /* festival-map.png */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,6 +27,7 @@
 		5A0000000000000000000301 /* StatuetteHunt.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StatuetteHunt.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A0000000000000000000302 /* StatuetteHuntTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StatuetteHuntTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A0000000000000000000303 /* samples */ = {isa = PBXFileReference; lastKnownFileType = folder; name = samples; path = ../contract/samples; sourceTree = SOURCE_ROOT; };
+		5A0000000000000000000304 /* festival-map.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "festival-map.png"; path = "../assets/festival-map.png"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -80,6 +82,7 @@
 				5A0000000000000000000411 /* StatuetteHunt */,
 				5A0000000000000000000412 /* StatuetteHuntTests */,
 				5A0000000000000000000303 /* samples */,
+				5A0000000000000000000304 /* festival-map.png */,
 				5A0000000000000000000012 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -182,6 +185,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A0000000000000000000104 /* festival-map.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

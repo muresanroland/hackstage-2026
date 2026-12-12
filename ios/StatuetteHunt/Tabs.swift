@@ -30,6 +30,7 @@ struct TabsView: View {
             NavigationStack {
                 Group {
                     switch tab {
+                    case .map: MapTab(hints: store.hints, statuettes: store.statuettes)
                     case .leaderboard: LeaderboardView(store: store)
                     case .points: PointsView(store: store)
                     default: Text(tab.rawValue).font(.largeTitle.weight(.semibold))

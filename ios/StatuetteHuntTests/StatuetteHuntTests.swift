@@ -138,6 +138,23 @@ final class StatuetteHuntTests: XCTestCase {
         XCTAssertNil(statuetteId(in: NFCNDEFMessage(records: [link])))
     }
 
+    func testTheMapLeavesOutTheHintsOfClaimedStatuettesOnly() throws {
+        let scanned: ScanAnswer = try routeAnswer(sample("scan-offered-gold"), status: 200)
+        var claimed = scanned.statuette
+        var unclaimed = scanned.statuette
+        unclaimed.statuetteId = "S002"
+        unclaimed.hintId = "scanned"
+        unclaimed.tier = nil
+        unclaimed.position = nil
+        let hints = [claimed.hintId: Position(x: 30, y: 64), "scanned": Position(x: 50, y: 50), "never": Position(x: 70, y: 40)]
+        XCTAssertEqual(
+            unclaimedHints(hints, statuettes: [claimed.statuetteId: claimed, "S002": unclaimed]),
+            ["scanned": Position(x: 50, y: 50), "never": Position(x: 70, y: 40)]
+        )
+        claimed.tier = nil
+        XCTAssertEqual(unclaimedHints(hints, statuettes: [claimed.statuetteId: claimed]), hints)
+    }
+
     private func sample(_ name: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "json", subdirectory: "samples"))
         return try Data(contentsOf: url)
