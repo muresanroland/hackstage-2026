@@ -1,197 +1,217 @@
 # NFC tag payload and how iOS reads it
 
-Research date: 2026-12-12. Question: what to write on a statuette's NFC tag, and which iOS reading path to use for a one-iPhone stage demo built in under a day.
+Research date: 2026-12-12.
 
-Claims are tagged with a source id (`[A1]`, `[H]`, `[N1]`, ...) listed in [Sources](#sources). Anything not found in a primary source is marked **unconfirmed**. Nothing here was tested on a device.
+**Scope, decided by the user on 2026-12-12:** scanning happens only inside the app, through an in-app Core NFC reader session. iOS must not trigger anything on its own when a phone touches a statuette. The tag carries a statue id; the app reads it and fetches the challenge. Two payloads are compared:
+
+- **(a)** a plain id: an NDEF Text record, a custom (external-type) record, or no payload at all and the tag UID as the id;
+- **(b)** a link that contains the id, which the in-app scan parses.
+
+Claims carry a source id (`[A1]`, `[SDK]`, `[N1]`, ...) listed in [Sources](#sources). Anything not found in a primary source is marked **unconfirmed**. Nothing here was tested on a device.
 
 ## Short answer
 
-- Write **one NDEF URI record holding an `https` URL** on the tag. The same payload serves both reading paths, so the choice of path does not change what is on the tag.
-- Build the **in-app Scan button (`NFCNDEFReaderSession`) first** and use it as the stage path. It needs one capability and one Info.plist key, and no website.
-- Add **background tag reading through a universal link** second, if time allows. Show it on stage only if it worked in rehearsal on the demo phone.
+- Use **(a): one NDEF Text record holding the statue id**, read with `NFCNDEFReaderSession` from a Scan button.
+- An `https` link (b) is the one payload iOS acts on by itself: every iPhone XS or later shows a notification when it touches the tag outside the app. That breaks the scope decision.
+- Write the tag with NFC Tools. Do not lock it before the demo.
 - Skip copy protection for the demo.
 
-Payload (fill in the Firebase project id and the statuette id):
+Record to write (example id `statue-01`):
 
 ```
 NDEF message, 1 record
-  TNF:  0x01 (NFC Forum well-known type)
-  Type: "U"  (URI)
-  URI:  https://<firebase-project-id>.web.app/s/<statuette-id>
+  TNF:      0x01 (NFC Forum well-known type)
+  Type:     "T" (Text)
+  Encoding: UTF-8, language "en"
+  Text:     statue-01
 
-Example: https://<firebase-project-id>.web.app/s/statue-01
+NDEF message bytes (16):
+  D1 01 0C 54 02 65 6E 73 74 61 74 75 65 2D 30 31
 ```
 
-## Option 1: NDEF URL + background tag reading + universal link
+## 1. What iOS does outside the app, per payload
 
-**What the user does.** With the screen on, holds the top of the iPhone near the tag. iOS shows a notification; the user taps it; the app opens. If the phone is locked, iOS asks for unlock before handing the data to the app [A1]. So it is two actions (hold, tap the banner), not one. The system looks for tags "whenever the screen is illuminated" [A9].
+Background tag reading runs on iPhone XS and later whenever the screen is on [A1][A9]. Apple documents exactly one thing it looks for: "the system inspects the tag's NDEF message for a URI record" with `typeNameFormat == .nfcWellKnown` and `type == "U"`; "the URI record must contain either a universal link or a supported URL scheme" [A1].
 
-**Devices.** "iPhone XS and later support background tag reading" [A1]. Older iPhones need the in-app path, and Apple tells apps to offer both [A1][A9].
+| On the tag | Outside the app (iPhone XS+, screen on) | Silent? |
+|---|---|---|
+| URI record, `https` link, an installed app claims the domain | Notification; tapping it opens the app [A1] | No |
+| URI record, `https` link, no app claims the domain | Notification; "the system opens the link in Safari" [A1] | No |
+| URI record, other system scheme (`tel:`, `mailto:`, `sms:`, maps, ...) | Notification; tapping opens that system app [A1] | No |
+| URI record, custom scheme (`myapp://...`) | "Background tag reading doesn't support custom URL schemes" [A1]. The doc does not say whether anything is shown | Expected yes, **unconfirmed** |
+| Text record (`T`) | Not a URI record, so outside what the system processes [A1] | Yes by the documented behaviour; **unconfirmed** on device |
+| External-type or MIME record | Same as Text | Same |
+| Empty NDEF message (NTAG21x as delivered [N1]) | No record to match | Same |
+| Nothing used but the UID | Same as empty | Same |
 
-**What iOS accepts on the tag.** The system looks in the tag's NDEF message for a record with `typeNameFormat == .nfcWellKnown` and `type == "U"`. With several URI records it uses the first. The URI must be a universal link or a supported system URL scheme (http/https, mailto, sms, tel, facetime, maps, HomeKit). "Background tag reading doesn't support custom URL schemes. Use universal links instead." [A1]
+Notes:
 
-**Capability and keys.** Associated Domains capability with `applinks:<domain>` [A1][A5]. No NFC capability and no `NFCReaderUsageDescription` are needed for this path alone [A1].
+- Apple's page states what is processed and never says "other records are ignored" in so many words. The "silent" rows are the reading of that page, not a quoted guarantee. Check takes ten seconds: write the tag, lock the phone screen on, touch the tag, expect nothing.
+- A message that mixes records is not silent: "If the NDEF message contains more than one URI record, the system uses the first one" [A1]. One URI record anywhere in the message is enough.
+- iPhone 7 through X have no background reading at all [A1][A13].
+- One trigger exists that no payload prevents: the Shortcuts "NFC Tag" personal automation. It keys on the tag's unique identifier and ignores the tag's data [A15]. It only runs on a phone whose owner set it up for that very tag.
 
-**Delivery to the app.**
-- UIKit: `application(_:continue:restorationHandler:)` (or `scene(_:continue:)` / `scene(_:willConnectTo:options:)`) receives an `NSUserActivity` of type `NSUserActivityTypeBrowsingWeb`; the tag data is in `userActivity.ndefMessagePayload` [A1][A7].
-- SwiftUI: "SwiftUI passes a Universal Link to your app directly as a URL", received with `onOpenURL(perform:)`, not `onContinueUserActivity` [A8]. `onOpenURL` gives the URL only.
-- Whether a SwiftUI app can still get `ndefMessagePayload` (through a `UIApplicationDelegateAdaptor` scene delegate) is **unconfirmed**.
+## 2. Payload (b): a link with the id
 
-**When background reading does not fire** [A1][A9]:
-- the device has never been unlocked since restart;
-- a Core NFC reader session is in progress (the in-app scan sheet is up);
-- Wallet or Apple Pay is in use;
-- the camera is in use;
-- Airplane Mode is on.
+**Outside the app.** With an `https` link the phone shows a notification on every touch (table above). What the tap opens:
 
-Apple's list has no entry for "your own app is in the foreground" or "the phone was just unlocked". Whether either blocks a read in practice is **unconfirmed**; test on the demo phone. The doc says the notification appears "each time it reads a new tag" [A1]; how soon the same tag notifies again is **unconfirmed**.
+- the app, if it is installed and its Associated Domains entitlement matches a hosted `apple-app-site-association` file [A1][A5];
+- Safari, in every other case, including "app not installed" [A1];
+- the App Store only if the link itself is an App Store or App Clip link; iOS does not send an unclaimed link to the App Store [A1][A11].
 
-**Universal link requirements** [A5][A6][A10]:
-- Serve `https://<domain>/.well-known/apple-app-site-association` (no extension) over HTTPS with a valid certificate and **no redirects**.
-- Content, in Apple's current format:
-  ```json
-  {
-    "applinks": {
-      "details": [
-        { "appIDs": ["<TEAMID>.<bundle.id>"], "components": [{ "/": "/s/*" }] }
-      ]
-    }
-  }
-  ```
-- Entitlement entry `applinks:<domain>`: no scheme, path, port or trailing slash. Each subdomain needs its own entry and its own file.
-- Since iOS 14 the device gets the file from an Apple CDN, not from the site. The device downloads it when the app is installed and re-checks about once a week; "To download a newer version of the AASA file, reinstall the app. There is no direct CDN invalidation option." The CDN fetches a domain's file "within 24 hours".
+So (b) with `https` either opens the app from outside (ruled out by the scope decision) or opens a web page. It cannot be made silent.
 
-**Development build from Xcode.** Works. TN3155 names "running your app from Xcode" as a case for the alternate mode: write the entitlement as `applinks:<domain>?mode=developer`, sign with a development profile, and on the phone turn on Settings > Developer > Associated Domains Development. The device then fetches the file straight from the site and skips the CDN [A6][A10]. Remove `?mode=developer` before App Store submission [A6]. Settings > Developer > Universal Links > Diagnostics checks a URL against installed apps [A10].
+**Does an active in-app session win over background reading?** Documented yes. "A Core NFC reader session is in progress" is on Apple's list of times when background tag reading is unavailable [A1], and the HIG repeats it: "background reading isn't available when an NFC scanning sheet is visible" [A9]. The in-app session reads the URI record as data and nothing opens.
 
-**Firebase Hosting as the host.** Yes.
-- Every project gets `<project-id>.web.app` and `<project-id>.firebaseapp.com` at no cost, and Firebase's own guide puts the file in `public/.well-known/apple-app-site-association` [F1].
-- The guide adds a header in `firebase.json` because the file has no extension [F1]:
-  ```json
-  "headers": [{
-    "source": "/.well-known/apple-app-site-association",
-    "headers": [{ "key": "Content-Type", "value": "application/json" }]
-  }]
-  ```
-- The Firebase guide's sample file uses the legacy `appID`/`paths` format; Apple says not to mix formats and recommends `appIDs`/`components` [A10].
-- **Unconfirmed**, check after deploy: the default `"ignore": ["**/.*"]` in `firebase.json` [F2] may or may not skip the `.well-known` folder (the guide does not mention changing it), and `appAssociation` defaults to `AUTO`, under which Hosting "can dynamically generate ... apple-app-site-association files" for Dynamic Links [F2]; how that interacts with a static file is not documented. `curl -v https://<project-id>.web.app/.well-known/apple-app-site-association` must return 200, the JSON, and no 301/302 [A10].
+Two gaps that the documentation does not close:
 
-**App not installed.** "If there are no installed apps associated with the universal link, the system opens the link in Safari" [A1]. Hosting returns 404 for `/s/<id>` unless a page or rewrite exists, so add a rewrite of `/s/**` to a "get the app" page.
+- How reliable that priority is in practice is **unconfirmed** (not tested).
+- The priority lasts only while the session does. With `invalidateAfterFirstRead: true` the session ends on the first read, often with the phone still on the tag. Nothing in the docs stops background reading from then reading the same tag and posting its notification over the challenge screen. **Unconfirmed**, and it can only happen with a URI payload.
 
-**Stage risks.**
-- The association is checked at install; if it failed, the tap opens Safari with no error.
-- TN3155: long-pressing a link and choosing the browser "will set the default behavior for your device" for that domain, so a phone can be left opening the link in Safari [A10].
-- The banner must be tapped, and it is small on a mirrored screen.
-- Whether the tap needs a network connection at scan time is **unconfirmed** (association is verified at install [A5]).
+**(b) with a custom scheme** (`myapp://statue/statue-01`) avoids the notification as far as documented, but then it is no longer a link iOS will follow, so it is a plain id with extra parsing.
 
-### App Clip variant
+## 3. `NFCNDEFReaderSession` vs `NFCTagReaderSession`
 
-NFC tags are a supported App Clip invocation [A11]. Default and demo App Clip links require the app and App Clip "to pass App Store review and to be available in the App Store" [A11]. On a development device, a Local Experience (Settings > Developer > Local Experiences) launches a development-signed App Clip from an NFC tag without associated domains [A12]. It needs a second target, shows an App Clip card first, and only works on phones where the local experience is registered. Not worth it inside 24 hours.
+Common to both [A2][A3][A4][SDK]:
 
-## Option 2: in-app Core NFC reader session
-
-**What the user does.** Opens the app, presses Scan, the system scan sheet appears, holds the iPhone near the tag. The app must be in the foreground.
-
-**Devices.** In-app reading "has been supported on iPhones since the iPhone 7" [A13]. Core NFC works only on iPhones [A14]; check `NFCReaderSession.readingAvailable` first [A3].
-
-**Capability and keys** [A2][A4]:
-- Capability "Near Field Communication Tag Reading", which adds the entitlement `com.apple.developer.nfc.readersession.formats`. The current doc lists `TAG` as its only possible value; use whatever Xcode writes.
-- Info.plist `NFCReaderUsageDescription` (non-empty). "If the app attempts to read a tag without providing this key and string, the app exits."
-- Nothing else for NTAG21x. The ISO 7816 select-identifiers and FeliCa keys are for other tag families.
-
-**Two session classes.**
+- Capability "Near Field Communication Tag Reading", which adds the entitlement `com.apple.developer.nfc.readersession.formats`. The current doc lists `TAG` as its only possible value; keep what Xcode writes.
+- Info.plist `NFCReaderUsageDescription`, non-empty. Without it "the app exits" on the first scan.
+- No Associated Domains, no website, no other Info.plist keys for NTAG21x.
+- iPhone only [A14], iPhone 7 and later [A13]. Check `NFCReaderSession.readingAvailable` before starting.
+- A modal system scan sheet appears on `begin()`. It cannot be replaced or restyled; `alertMessage` sets its text and can be updated while the session is valid; `invalidate(errorMessage:)` shows an error on the sheet before closing it.
+- One reader session system-wide. A second one is queued or fails with `readerSessionInvalidationErrorSystemIsBusy`.
+- An invalidated session cannot be reused: create a new one per Scan press.
+- With `queue: nil` the callbacks arrive on an internal serial queue, not the main thread.
 
 | | `NFCNDEFReaderSession` | `NFCTagReaderSession` |
 |---|---|---|
-| iOS | 11+ [A3] | 13+ [A3] |
-| Returns | NDEF messages (`didDetectNDEFs`), or `NFCNDEFTag` objects for writing (`didDetect tags`) | Tag objects: NTAG21x arrives as `NFCMiFareTag` |
-| Tag UID | Not exposed | `NFCMiFareTag.identifier` [A3] |
-| NDEF read/write | Yes | Yes: `NFCMiFareTag` conforms to `NFCNDEFTag` [SDK] |
-| Polling | automatic | `.iso14443` for NTAG21x [SDK] |
+| Since | iOS 11 | iOS 13 |
+| What the delegate gets | `didDetectNDEFs`: the NDEF messages, already read | `didDetect tags`: tag objects; NTAG21x arrives as `NFCMiFareTag` |
+| Steps to the id | none: read `records` | `connect(to:)`, then `readNDEF` (`NFCMiFareTag` conforms to `NFCNDEFTag`) |
+| Tag UID | not exposed | `NFCMiFareTag.identifier`, big-endian |
+| Tags it reports | only tags with a valid NDEF message (NFC Forum types 1 to 5) | any ISO 14443 tag when polling `.iso14443`, NDEF or not |
+| `invalidateAfterFirstRead` | yes: `true` closes the sheet after the first tag and reports `readerSessionInvalidationErrorFirstNDEFTagRead`, which is success, not a failure | no such flag: call `invalidate()` yourself |
+| Time limit | 60 seconds after `begin()`, then `readerSessionInvalidationErrorSessionTimeout` [SDK] | not stated in the header; Apple's WWDC20 session says Core NFC sessions last "up to 60 seconds" [A13] |
+| App goes to background | `readerSessionInvalidationErrorSessionTerminatedUnexpectedly` [SDK] | not stated; assume the same |
+| Missing entitlement | `readerErrorUnsupportedFeature` | `readerErrorSecurityViolation` |
+| Initialiser | `init(delegate:queue:invalidateAfterFirstRead:)` | `init(pollingOption:delegate:queue:)` is deprecated from iOS 26.4 in favour of `init(configuration:delegate:queue:)` |
 
-`init(pollingOption:delegate:queue:)` is deprecated from iOS 26.4 in favour of `init(configuration:delegate:queue:)` [A3][SDK]; it still compiles. That NTAG21x reports `mifareFamily == .ultralight` is **unconfirmed**.
+Stage reliability, from the documented rules:
 
-**Session rules** [SDK][A2][A3]:
-- A modal system sheet appears on `begin()` and cannot be replaced; `alertMessage` sets its text.
-- 60-second limit per session, then `readerSessionInvalidationErrorSessionTimeout`.
-- One session system-wide; a second one queues or fails with `SystemIsBusy`.
-- The session ends with `SessionTerminatedUnexpectedly` when the app goes to the background.
-- An invalidated session cannot be reused: create a new one per Scan press.
-- `invalidateAfterFirstRead: true` closes the sheet after the first read.
-- A missing entitlement gives `readerErrorUnsupportedFeature` (NDEF session) or `readerErrorSecurityViolation` (tag session).
+- Press Scan when ready to scan. The 60-second clock starts at `begin()`.
+- Treat `FirstNDEFTagRead` and `UserCanceled` as normal endings; show an alert only for the rest [A2].
+- A tag that was never written holds an empty NDEF message [N1]. The NDEF session has an error code for it (`ndefReaderSessionErrorZeroLengthMessage` [A3]); how the session surfaces it with `didDetectNDEFs` is **unconfirmed**. Scan the written tag in rehearsal.
+- The antenna is at the top edge of the iPhone; Apple's wording for users is "hold near", not "tap" [A9].
+- `NFCNDEFReaderSession` has fewer steps that can fail: no connect, no second round trip. Use `NFCTagReaderSession` only if the UID is needed.
 
-**App not installed.** Nothing happens through this path. With a URL on the tag, iOS background reading still opens Safari (Option 1).
+## 4. Writing and locking the tags
 
-**Stage risks.** Fewer moving parts: no website, no association, no banner to tap. The remaining ones are the 60-second timeout (press Scan when ready, not before talking), and antenna position (top edge of the iPhone; Apple's wording is "hold near", not "tap" [A9]).
+**NFC Tools (wakdev), iOS, free.** Writes "a simple text" (a Text record), "a link to a website", or "personalised data"; lists NTAG213/215/216 as tested; on read shows the tag type and serial number; has per-tag actions "password, NFC counter, lock, format, erase and memory". Version 3.6, needs iOS 17 or later [T1]. Third-party, and the fastest route. Read the tag back in the same app after writing.
+
+**Own code.** `NFCNDEFReaderSession` with `invalidateAfterFirstRead: false`, implement `readerSession(_:didDetect:)` (its presence turns the session into read-write and suppresses `didDetectNDEFs`), then `connect` > `queryNDEFStatus` (must be `.readWrite`) > `writeNDEF` [A2][SDK]. Build the record with `NFCNDEFPayload.wellKnownTypeTextPayload(string:locale:)`; read it with `wellKnownTypeTextPayload()`, which returns `(String?, Locale?)` [A3]. Worth it only for writing many tags.
+
+**Locking.**
+
+- `NFCNDEFTag.writeLock`: "This is a permanent operation" [SDK]. On NTAG21x the lock bits are irreversible: "If a bit is set to logic 1, it cannot be changed back to logic 0" [N1].
+- NTAG21x also has a reversible option, a 32-bit password "to prevent unauthorized memory operations" [N1]; NFC Tools exposes it [T1].
+- As delivered, the lock bytes are `00 00` and the user memory is freely writable [N1], so anyone with a writer app can change an unlocked tag.
+- Demo: do not lock. A wrong id on stage must be fixable, and a locked tag cannot take a different record later.
+- Festival: lock or password-protect each tag after reading it back, and keep spare tags.
 
 ## Tag types
 
 - NTAG213/215/216 are NFC Forum Type 2 Tags, ISO/IEC 14443 Type A, with a factory-programmed, write-protected 7-byte UID [N1].
-- NDEF capacity at delivery: 144 / 496 / 872 bytes (user memory 144 / 504 / 888) [N1]. The payload above is under 60 bytes, so all three fit.
-- Core NFC reads NDEF on "NFC Forum Tag type 1 to 5" [SDK][A3], which covers Type 2. Apple does not name NTAG models.
-- Background reading needs the tag to be NDEF-formatted with a URI record [A1]. A blank tag does nothing until written.
+- NDEF capacity at delivery: 144 / 496 / 872 bytes [N1]. The record above is 16 bytes.
+- They ship NDEF-formatted with an empty message (`03 00 FE`) [N1], so no formatting step is needed.
+- Core NFC reads NDEF on "NFC Forum Tag type 1 to 5" [SDK]. Apple does not name NTAG models. That NTAG21x reports `mifareFamily == .ultralight` is **unconfirmed**.
 
-## Writing the tags
+## Copy protection, briefly
 
-- **NFC Tools (wakdev), iOS, free**: Write > add a record > URL. Lists NTAG213/215/216 as tested and shows the tag type and serial number on read. Version 3.6, needs iOS 17+ [T1]. Third-party; fastest route.
-- **Own code**: `NFCNDEFReaderSession` with `invalidateAfterFirstRead: false`, implement `readerSession(_:didDetect:)`, then `connect` > `queryNDEFStatus` (must be `.readWrite`) > `writeNDEF` [A2]. Build the record with `NFCNDEFPayload.wellKnownTypeURIPayload(url:)` [A3]. Only worth it if tags must be written in bulk.
-- **Locking**: `writeLock` (and the lock function in NFC Tools) is permanent [SDK]. Do not lock the demo tag before the demo.
-- NXP TagWriter is listed by NXP as an Android application [N3]; an iOS version is **unconfirmed**.
+With in-app scanning only, a shared link cannot count as a scan. What remains is a second tag carrying the same text.
 
-## Stopping a copied URL from counting
-
-| Method | What it needs | Stops |
+| Method | Needs | Stops |
 |---|---|---|
-| Count only NFC-originated opens | In-app session result, or `ndefMessagePayload` non-empty (Apple: for activities not from background reading the record has `typeNameFormat == .empty` [A1][A7]) | A URL pasted or shared. Client-side only. |
-| Tag UID check | `NFCTagReaderSession` and a UID stored per statuette | Same as above plus a rewritten tag. Background reading does not deliver the UID [A7]. The UID is static and readable by any phone, so it is an identifier, not a secret. |
-| NTAG21x UID / NFC counter ASCII mirror | Tag configuration; the chip inserts UID and a 24-bit read counter into the NDEF text [N1] | Nothing cryptographic; values can be copied. |
-| NTAG 424 DNA SUN | Different tags, AES-128 keys provisioned per tag, a server check | Replay: each tap yields a URL with encrypted UID + counter and a CMAC (`?picc_data=...&cmac=...`), and the read counter exists "to allow replay detection" [N2][N3]. |
+| UID check | `NFCTagReaderSession`, and the UID stored per statue | A copy of the text on another tag. The UID is static and readable by any phone: an identifier, not a secret. |
+| NTAG21x UID / counter ASCII mirror | Tag configuration [N1] | Nothing cryptographic. |
+| NTAG 424 DNA SUN | Different tags, AES-128 keys per tag, a server check; each read yields encrypted UID + counter and a CMAC, and the counter is there "to allow replay detection" [N2][N3] | Copies and replays. |
 
-NTAG 424 DNA on iOS: the data sheet (2019) says SUN is "guaranteed to work on Android (without a dedicated app) and iOS11 (with an app)" [N2]; the 2025 application note says NFC devices "open the link without any dedicated application" [N3]. That it works with iOS background tag reading is **unconfirmed**.
+Worth it for the demo: no. One phone scans one statuette the team controls. The cheap rule for later is one scan per user per statue, enforced in the backend, plus the UID check if cloned tags become a problem.
 
-Worth it for the demo: no. One phone scans one statuette that the team controls. If a rule is wanted later, the cheapest is one scan per user per statuette, enforced in the backend.
+## Recommendation: (a), a Text record
 
-## Recommendation for the stage demo
+Why (a) over (b):
 
-1. Write the URL payload above on the tag with NFC Tools. Read it back with the same app.
-2. Add the NFC Tag Reading capability and `NFCReaderUsageDescription`. Scan button > `NFCNDEFReaderSession(delegate:queue:invalidateAfterFirstRead: true)` > take `records.first?.wellKnownTypeURIPayload()` > last path component is the statuette id > load the challenge. This is the stage path.
-3. If time allows: deploy the association file to Firebase Hosting, add `applinks:<firebase-project-id>.web.app?mode=developer`, turn on Associated Domains Development on the phone, reinstall, and route `onOpenURL` into the same "show statuette" function as step 2.
-4. On stage: phone unlocked, Airplane Mode off, camera closed. Use the background tap only if it worked in rehearsal on that phone; otherwise press Scan.
+- It is the payload that does nothing outside the app, as far as Apple documents. An `https` link shows a notification on every touch and can show one right after the in-app scan closes.
+- It needs no domain, no hosted file and no Associated Domains entitlement.
+- The app code is shorter: take the text, look up the challenge.
 
-Both paths end in the same function with the same statuette id, so step 3 adds no second code path for the challenge screen.
+Why a Text record over the other forms of (a):
+
+- **Over the UID alone.** The UID needs `NFCTagReaderSession`, a connect step, and a registration step that maps each UID to a statue; replacing a damaged tag means a database change. It writes nothing and cannot be altered, which makes it a good later hardening (store the UID next to the id and check both), not a first build.
+- **Over an external-type record.** Same behaviour on iOS, but it has to be written with own code or NFC Tools' "personalised data" and is not readable at a glance in a tag app.
+
+What to write:
+
+```
+NDEF message, 1 record
+  header   D1      MB=1, ME=1, SR=1, TNF=0x01 (well-known)
+  type len 01
+  payload  0C      12 bytes
+  type     54      "T"
+  payload  02      status: UTF-8, language code length 2
+           65 6E   "en"
+           73 74 61 74 75 65 2D 30 31   "statue-01"
+
+D1 01 0C 54 02 65 6E 73 74 61 74 75 65 2D 30 31
+```
+
+- In NFC Tools: Write > Add a record > Text > `statue-01` > Write.
+- On the tag the writer wraps the message in an NDEF TLV (`03 10 ... FE`) after any bytes the tag already carries there (NTAG213 ships with a lock-control TLV first [N1]). The tool does this.
+- For another id only the text and the two length bytes change: payload length = 3 + id length.
+- Keep the id to lowercase ASCII letters, digits and hyphens, equal to the key the challenge is stored under, and treat it as untrusted input: an unknown id shows "not a statue", nothing else.
+- The byte layout follows the NFC Forum NDEF and Text Record Type specifications, which were not re-read for this note [NF]. Confirm by reading the tag back: the record must show as Text, `en`, `statue-01`.
+
+Reading it:
+
+```swift
+// Scan button
+session = NFCNDEFReaderSession(delegate: self, queue: nil, invalidateAfterFirstRead: true)
+session?.alertMessage = "Hold your iPhone near the statue."
+session?.begin()
+
+// didDetectNDEFs (not on the main thread)
+let id = messages.first?.records.lazy.compactMap { $0.wellKnownTypeTextPayload().0 }.first
+```
 
 ## Unconfirmed items in one list
 
-- Background reading while the app itself is in the foreground, or straight after unlock: not in Apple's exclusion list, not tested.
-- Re-notification delay for the same tag.
-- Network needed at tap time for the universal link to resolve to the app.
-- `ndefMessagePayload` reachable from a SwiftUI-lifecycle app.
-- Firebase Hosting: default `ignore` glob versus `.well-known`, and `appAssociation: AUTO` versus a static file.
+- Text, external-type and empty tags produce no notification outside the app: documented by omission, not tested.
+- A custom-scheme URI record shows nothing outside the app.
+- The in-app session's priority over background reading in practice, and whether a URI tag triggers a notification right after the session closes.
+- How `NFCNDEFReaderSession` reports a tag with an empty NDEF message.
+- The 60-second limit and background termination for `NFCTagReaderSession` (stated only for the NDEF session in the header).
 - `mifareFamily` value reported for NTAG21x.
-- NTAG 424 DNA SUN through iOS background reading.
-- NXP TagWriter on iOS.
+- The record byte layout against the NFC Forum specifications.
 
 ## Sources
 
-Apple pages carry no publication date; all were read on 2026-12-12 from developer.apple.com.
+Apple pages carry no publication date; all were read on 2026-12-12 from developer.apple.com unless noted.
 
 - **[A1]** Apple, "Adding Support for Background Tag Reading". https://developer.apple.com/documentation/corenfc/adding-support-for-background-tag-reading
 - **[A2]** Apple, "Building an NFC Tag-Reader App" (sample, iOS 13+). https://developer.apple.com/documentation/corenfc/building-an-nfc-tag-reader-app
-- **[A3]** Apple, Core NFC reference: framework overview, `NFCNDEFReaderSession`, `NFCTagReaderSession`, `NFCMiFareTag`, `NFCReaderError.Code`, `NFCNDEFPayload.wellKnownTypeURIPayload`. https://developer.apple.com/documentation/corenfc
+- **[A3]** Apple, Core NFC reference: framework overview, `NFCNDEFReaderSession`, `NFCTagReaderSession`, `NFCMiFareTag`, `NFCReaderError.Code`, `NFCNDEFPayload.wellKnownTypeTextPayload`. https://developer.apple.com/documentation/corenfc
 - **[A4]** Apple, "Near Field Communication Tag Reader Session Formats Entitlement" and `NFCReaderUsageDescription`. https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.nfc.readersession.formats , https://developer.apple.com/documentation/bundleresources/information-property-list/nfcreaderusagedescription
 - **[A5]** Apple, "Supporting associated domains". https://developer.apple.com/documentation/xcode/supporting-associated-domains
-- **[A6]** Apple, "Configuring an associated domain" and "Associated Domains Entitlement". https://developer.apple.com/documentation/xcode/configuring-an-associated-domain , https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.associated-domains
-- **[A7]** Apple, `NSUserActivity.ndefMessagePayload` (iOS 12+). https://developer.apple.com/documentation/foundation/nsuseractivity/ndefmessagepayload
-- **[A8]** Apple, SwiftUI `onOpenURL(perform:)` and `onContinueUserActivity(_:perform:)`. https://developer.apple.com/documentation/swiftui/view/onopenurl(perform:)
 - **[A9]** Apple, Human Interface Guidelines, "NFC". https://developer.apple.com/design/human-interface-guidelines/nfc
-- **[A10]** Apple, "TN3155: Debugging universal links", last revised 2025-05-15. https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links ; also "Allowing apps and websites to link to your content", https://developer.apple.com/documentation/xcode/allowing-apps-and-websites-to-link-to-your-content
 - **[A11]** Apple, "Configuring App Clip experiences". https://developer.apple.com/documentation/appclip/configuring-the-launch-experience-of-your-app-clip
-- **[A12]** Apple, "Testing the launch experience of your App Clip". https://developer.apple.com/documentation/appclip/testing-the-launch-experience-of-your-app-clip
 - **[A13]** Apple, WWDC20 session 10209 "What's new in Core NFC", transcript. https://developer.apple.com/videos/play/wwdc2020/10209/
 - **[A14]** Apple Developer Forums thread 808604, reply by an Apple engineer, November 2025. https://developer.apple.com/forums/thread/808604
-- **[SDK]** Core NFC header comments in the iPhoneOS 27.2 SDK shipped with Xcode 27.2 (build 27B52): `NFCNDEFReaderSession.h`, `NFCTagReaderSession.h`, `NFCMiFareTag.h`, `NFCNDEFTag.h`, `NFCError.h`.
+- **[A15]** Apple, Shortcuts User Guide, "Setting triggers in Shortcuts on iPhone or iPad" (read through a search summary, not the page itself). https://support.apple.com/en-ca/guide/shortcuts/apde31e9638b/ios
+- **[SDK]** Core NFC header comments in the iPhoneOS 27.2 SDK shipped with Xcode 27.2 (build 27B52): `NFCNDEFReaderSession.h`, `NFCTagReaderSession.h`, `NFCReaderSession.h`, `NFCMiFareTag.h`, `NFCNDEFTag.h`, `NFCNDEFPayload.h`, `NFCError.h`.
 - **[N1]** NXP, "NTAG213/215/216" product data sheet, Rev. 3.2, 2 June 2015. https://www.nxp.com/docs/en/data-sheet/NTAG213_215_216.pdf
 - **[N2]** NXP, "NTAG 424 DNA" (NT4H2421Gx) product data sheet, Rev. 3.0, 31 January 2019. https://www.nxp.com/docs/en/data-sheet/NT4H2421Gx.pdf
 - **[N3]** NXP, AN12196 "NTAG 424 DNA and NTAG 424 DNA TagTamper features and hints", Rev. 2.0, 4 March 2025. https://www.nxp.com/docs/en/application-note/AN12196.pdf
-- **[F1]** Firebase, "Migrate from Dynamic Links to App Links & Universal Links", last updated 2026-12-09. https://firebase.google.com/support/guides/app-links-universal-links
-- **[F2]** Firebase, "Configure Hosting behavior", last updated 2026-12-09. https://firebase.google.com/docs/hosting/full-config
+- **[NF]** NFC Forum, "NFC Data Exchange Format (NDEF)" and "Text Record Type Definition" technical specifications. Named as the owners of the record layout; not read for this note.
 - **[T1]** App Store listing, "NFC Tools" by wakdev, version 3.6, read 2026-12-12 (third-party, not a primary source for iOS behaviour). https://apps.apple.com/us/app/nfc-tools/id1252962749
+
+An earlier pass of this note (commit `e74490d` on this branch) compared the universal-link path in detail, including `apple-app-site-association` hosting on Firebase Hosting and development builds. It was dropped from this version by the scope decision above.
