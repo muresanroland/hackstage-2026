@@ -255,11 +255,11 @@ private var vegaAtGold: MyStatuette {
 }
 
 private let unclaimed = MyStatuette(
-    statuetteId: "S002", hintId: "h3m8x1", name: "Orion", brandId: "coca-cola", brandName: "Coca-Cola", tier: nil,
+    statuetteId: "S002", hintId: "h3m8x1", name: "Orion", brandId: "red-bull", brandName: "Red Bull", tier: nil,
     completed: [],
     next: NextChallenge(
-        tier: .bronze, kind: .follow, title: "Follow Coca-Cola on Instagram",
-        line: "Follow the brand on Instagram, then come back and press Verify.", points: 100, instagram: "cocacola"
+        tier: .bronze, kind: .follow, title: "Follow Red Bull on Instagram",
+        line: "Follow the brand on Instagram, then come back and press Verify.", points: 100, instagram: "redbull"
     ),
     position: nil, scans: 1
 )

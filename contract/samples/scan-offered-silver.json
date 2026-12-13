@@ -1,0 +1,30 @@
+{
+  "statuette": {
+    "statuetteId": "S002",
+    "hintId": "h3m8x1",
+    "name": "Orion",
+    "brandId": "red-bull",
+    "brandName": "Red Bull",
+    "tier": "bronze",
+    "completed": [
+      { "tier": "bronze", "kind": "Follow", "title": "Follow Red Bull on Instagram", "video": null, "at": "2026-12-12T14:05:00.000Z" }
+    ],
+    "next": {
+      "tier": "silver",
+      "kind": "Quiz",
+      "title": "Red Bull quiz",
+      "line": "Answer three questions about the brand.",
+      "points": 250,
+      "video": null,
+      "instagram": null,
+      "quiz": [
+        { "question": "In which country was Red Bull founded?", "options": ["Germany", "Austria", "Switzerland"] },
+        { "question": "In which year was the first can of Red Bull sold?", "options": ["1987", "1997", "2007"] },
+        { "question": "What does Red Bull give you, by its slogan?", "options": ["Power", "Energy", "Wings"] }
+      ]
+    },
+    "position": { "x": 57, "y": 33 },
+    "scans": 2
+  },
+  "offered": "silver"
+}

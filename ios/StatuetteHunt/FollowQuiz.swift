@@ -195,7 +195,7 @@ struct FollowQuizChallenge: View {
     }
 }
 
-// Previews: a new account's Follow on Vega, then the Quiz.
+// Previews: a new account's Follow on Vega, then the Quiz; Orion's three-question Quiz.
 
 @MainActor private func followQuizPreview(_ statuette: MyStatuette, _ step: FollowQuiz.Step = .ready) -> some View {
     let store = AttendeeStore.sample(onboarded: true)
@@ -229,3 +229,4 @@ private let vegaQuiz = MyStatuette(
 #Preview("Follow") { followQuizPreview(vegaFollow) }
 #Preview("Follow, Verify next") { followQuizPreview(vegaFollow, .followed) }
 #Preview("Quiz") { followQuizPreview(vegaQuiz) }
+#Preview("Quiz, three questions") { followQuizPreview(.sampleOrion) }

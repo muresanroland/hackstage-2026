@@ -45,18 +45,28 @@ const vega: Statuette = {
     gold: video,
   },
 };
+const orionQuiz: Challenge = {
+  ...quiz,
+  title: "Red Bull quiz",
+  line: "Answer three questions about the brand.",
+  quiz: [
+    { question: "In which country was Red Bull founded?", options: ["Germany", "Austria", "Switzerland"], answer: 1 },
+    { question: "In which year was the first can of Red Bull sold?", options: ["1987", "1997", "2007"], answer: 0 },
+    { question: "What does Red Bull give you, by its slogan?", options: ["Power", "Energy", "Wings"], answer: 2 },
+  ],
+};
 const orion: Statuette = {
   name: "Orion",
-  brandId: "coca-cola",
+  brandId: "red-bull",
   position: { x: 57, y: 33 },
   hintId: "h3m8x1",
   challenges: {
-    bronze: follow,
-    silver: { ...none, kind: "Try-out", title: "Try it at the stand", line: "Try the product at the stand and enter the code.", released: false },
-    gold: { ...none, kind: "Quiz", title: "Coca-Cola quiz", line: "Answer two questions about the brand.", released: false },
+    bronze: { ...follow, title: "Follow Red Bull on Instagram", instagram: "redbull" },
+    silver: orionQuiz,
+    gold: { ...video, video: "red-bull-nibiru" },
   },
 };
-const demo: Attendee = { nickname: "stage_demo", ageBand: "25-34", balance: 450, pointsEarned: 450, claimed: 2, scans: 3, brandsScanned: ["coca-cola"] };
+const demo: Attendee = { nickname: "stage_demo", ageBand: "25-34", balance: 450, pointsEarned: 450, claimed: 2, scans: 3, brandsScanned: ["coca-cola", "red-bull"] };
 const myVega: MyStatuette = {
   statuetteId: "S001",
   hintId: "h7k2q9",
@@ -73,17 +83,28 @@ const myVega: MyStatuette = {
   scans: 2,
 };
 const myOrion: MyStatuette = {
-  ...myVega,
   statuetteId: "S002",
   hintId: "h3m8x1",
   name: "Orion",
+  brandId: "red-bull",
+  brandName: "Red Bull",
   tier: "bronze",
-  completed: [myVega.completed[0]],
-  next: null,
+  completed: [{ tier: "bronze", kind: "Follow", title: orion.challenges.bronze.title, video: null, at: new Date("2026-12-12T14:05:00.000Z") }],
+  next: {
+    tier: "silver",
+    kind: "Quiz",
+    title: orionQuiz.title,
+    line: orionQuiz.line,
+    points: 250,
+    video: null,
+    instagram: null,
+    quiz: (orionQuiz.quiz ?? []).map(({ question, options }) => ({ question, options })),
+  },
   position: { x: 57, y: 33 },
   scans: 1,
 };
 const coca = { name: "Coca-Cola" };
+const redBull = { name: "Red Bull" };
 
 const scanVega = decideScan({ statuette: vega, brand: coca, attendee: demo, myStatuette: myVega }, { attendeeId: "a1", statuetteId: "S001", at });
 if (scanVega.status !== 200) throw new Error("the stage scan must succeed");
@@ -137,7 +158,8 @@ describe("decideScan", () => {
   });
 
   test("an unreleased next tier offers nothing", () => {
-    const scan = decideScan({ statuette: orion, brand: coca, attendee: demo, myStatuette: myOrion }, { attendeeId: "a1", statuetteId: "S002", at });
+    const silverHeld: Statuette = { ...orion, challenges: { ...orion.challenges, silver: { ...orionQuiz, released: false } } };
+    const scan = decideScan({ statuette: silverHeld, brand: redBull, attendee: demo, myStatuette: myOrion }, { attendeeId: "a1", statuetteId: "S002", at });
     if (scan.status !== 200) throw new Error("scan failed");
     expect(scan.answer.offered).toBeNull();
     expect(scan.write.myStatuette.next).toBeNull();
@@ -164,15 +186,15 @@ describe("decideScan", () => {
     });
 
     // A new statuette of a brand already scanned: new to the statuette only.
-    const sameBrand = decideScan({ statuette: orion, brand: coca, attendee: demo, myStatuette: null }, { attendeeId: "a1", statuetteId: "S002", at });
+    const sameBrand = decideScan({ statuette: vega, brand: coca, attendee: demo, myStatuette: null }, { attendeeId: "a1", statuetteId: "S003", at });
     expect(sameBrand.status === 200 && sameBrand.write.counters).toEqual({
-      "coca-cola": { scans: 1, "statuettes.S002.scans": 1, "statuettes.S002.uniqueVisitors": 1 },
+      "coca-cola": { scans: 1, "statuettes.S003.scans": 1, "statuettes.S003.uniqueVisitors": 1 },
       festival: { scans: 1 },
     });
 
     // A repeat scan: scans only.
     expect(scanVega.write.counters).toEqual({ "coca-cola": { scans: 1, "statuettes.S001.scans": 1 }, festival: { scans: 1 } });
-    expect(scanVega.write.attendee).toEqual({ scans: 4, brandsScanned: ["coca-cola"] });
+    expect(scanVega.write.attendee).toEqual({ scans: 4, brandsScanned: ["coca-cola", "red-bull"] });
     expect(scanVega.write.myStatuette.scans).toBe(3);
   });
 
@@ -334,10 +356,10 @@ describe("decideComplete", () => {
 });
 
 test("every file in contract/samples is the answer of its type that the logic gives", () => {
-  const scanOrion = decideScan({ statuette: orion, brand: coca, attendee: demo, myStatuette: myOrion }, { attendeeId: "a1", statuetteId: "S002", at });
+  const scanOrion = decideScan({ statuette: orion, brand: redBull, attendee: demo, myStatuette: myOrion }, { attendeeId: "a1", statuetteId: "S002", at });
   const samples: Record<string, ScanAnswer | CompletionAnswer | ErrorAnswer> = {
     "scan-offered-gold.json": scanVega.answer,
-    "scan-offered-nothing.json": scanOrion.answer,
+    "scan-offered-silver.json": scanOrion.answer,
     "verify-share.json": verifyVega.answer,
     "verify-share-already-completed.json": secondPress.answer,
     "complete.json": followVega.answer,
