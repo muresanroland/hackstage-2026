@@ -12,7 +12,7 @@
     "brandName": "Coca-Cola",
     "tier": "gold",
     "completed": [
-      { "tier": "bronze", "kind": "Photo", "title": "Photo with the astronaut", "video": null, "at": "2026-12-12T14:05:00.000Z" },
+      { "tier": "bronze", "kind": "Follow", "title": "Follow Coca-Cola on Instagram", "video": null, "at": "2026-12-12T14:05:00.000Z" },
       { "tier": "silver", "kind": "Quiz", "title": "Coca-Cola quiz", "video": null, "at": "2026-12-12T15:20:00.000Z" },
       { "tier": "gold", "kind": "Video share", "title": "Your video with the astronaut", "video": "coca-cola-nibiru", "at": "2026-12-12T19:30:00.000Z" }
     ],

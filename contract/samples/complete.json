@@ -1,0 +1,34 @@
+{
+  "tier": "bronze",
+  "pointsAdded": 100,
+  "milestoneBonus": 0,
+  "balance": 100,
+  "pointsEarned": 100,
+  "statuette": {
+    "statuetteId": "S001",
+    "hintId": "h7k2q9",
+    "name": "Vega",
+    "brandId": "coca-cola",
+    "brandName": "Coca-Cola",
+    "tier": "bronze",
+    "completed": [
+      { "tier": "bronze", "kind": "Follow", "title": "Follow Coca-Cola on Instagram", "video": null, "at": "2026-12-12T19:30:00.000Z" }
+    ],
+    "next": {
+      "tier": "silver",
+      "kind": "Quiz",
+      "title": "Coca-Cola quiz",
+      "line": "Answer two questions about the brand.",
+      "points": 250,
+      "video": null,
+      "instagram": null,
+      "quiz": [
+        { "question": "In which year was Coca-Cola first served?", "options": ["1886", "1923", "1955"] },
+        { "question": "In which city was Coca-Cola invented?", "options": ["New York", "Atlanta", "Chicago"] }
+      ]
+    },
+    "position": { "x": 31, "y": 65 },
+    "scans": 1
+  },
+  "alreadyCompleted": false
+}

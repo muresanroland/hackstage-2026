@@ -1,11 +1,31 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { decideScan, decideVerifyShare } from "./decide";
-import type { Attendee, Challenge, ErrorAnswer, MyStatuette, ScanAnswer, Statuette, VerifyShareAnswer } from "./types";
+import { decideComplete, decideScan, decideVerifyShare } from "./decide";
+import type { Attendee, Challenge, ErrorAnswer, MyStatuette, ScanAnswer, Statuette, CompletionAnswer } from "./types";
 
 const at = new Date("2026-12-12T19:30:00.000Z");
-const photo: Challenge = { kind: "Photo", title: "Photo with the astronaut", line: "Take a photo with the astronaut.", released: true, video: null };
+const none = { video: null, instagram: null, quiz: null };
+const follow: Challenge = {
+  ...none,
+  kind: "Follow",
+  title: "Follow Coca-Cola on Instagram",
+  line: "Follow the brand on Instagram, then come back and press Verify.",
+  released: true,
+  instagram: "cocacola",
+};
+const quiz: Challenge = {
+  ...none,
+  kind: "Quiz",
+  title: "Coca-Cola quiz",
+  line: "Answer two questions about the brand.",
+  released: true,
+  quiz: [
+    { question: "In which year was Coca-Cola first served?", options: ["1886", "1923", "1955"], answer: 0 },
+    { question: "In which city was Coca-Cola invented?", options: ["New York", "Atlanta", "Chicago"], answer: 1 },
+  ],
+};
 const video: Challenge = {
+  ...none,
   kind: "Video share",
   title: "Your video with the astronaut",
   line: "Take a selfie, get your video with the astronaut, and share it.",
@@ -20,8 +40,8 @@ const vega: Statuette = {
   position: { x: 31, y: 65 },
   hintId: "h7k2q9",
   challenges: {
-    bronze: photo,
-    silver: { kind: "Quiz", title: "Coca-Cola quiz", line: "Answer three questions about the brand.", released: true, video: null },
+    bronze: follow,
+    silver: quiz,
     gold: video,
   },
 };
@@ -31,9 +51,9 @@ const orion: Statuette = {
   position: { x: 57, y: 33 },
   hintId: "h3m8x1",
   challenges: {
-    bronze: photo,
-    silver: { kind: "Try-out", title: "Try it at the stand", line: "Try the product at the stand and enter the code.", released: false, video: null },
-    gold: { kind: "Quiz", title: "Coca-Cola quiz", line: "Answer three questions about the brand.", released: false, video: null },
+    bronze: follow,
+    silver: { ...none, kind: "Try-out", title: "Try it at the stand", line: "Try the product at the stand and enter the code.", released: false },
+    gold: { ...none, kind: "Quiz", title: "Coca-Cola quiz", line: "Answer two questions about the brand.", released: false },
   },
 };
 const demo: Attendee = { nickname: "stage_demo", ageBand: "25-34", balance: 450, pointsEarned: 450, claimed: 2, scans: 3, brandsScanned: ["coca-cola"] };
@@ -45,10 +65,10 @@ const myVega: MyStatuette = {
   brandName: "Coca-Cola",
   tier: "silver",
   completed: [
-    { tier: "bronze", kind: "Photo", title: photo.title, video: null, at: new Date("2026-12-12T14:05:00.000Z") },
+    { tier: "bronze", kind: "Follow", title: follow.title, video: null, at: new Date("2026-12-12T14:05:00.000Z") },
     { tier: "silver", kind: "Quiz", title: "Coca-Cola quiz", video: null, at: new Date("2026-12-12T15:20:00.000Z") },
   ],
-  next: { tier: "gold", kind: "Video share", title: video.title, line: video.line, points: 500, video: "coca-cola-nibiru" },
+  next: { tier: "gold", kind: "Video share", title: video.title, line: video.line, points: 500, video: "coca-cola-nibiru", instagram: null, quiz: null },
   position: { x: 31, y: 65 },
   scans: 2,
 };
@@ -242,13 +262,86 @@ describe("decideVerifyShare", () => {
   });
 });
 
+// A new account on Vega: the bronze Follow, then the silver Quiz.
+const newOnVega = decideScan({ statuette: vega, brand: coca, attendee: fresh, myStatuette: null }, { attendeeId: "a3", statuetteId: "S001", at });
+if (newOnVega.status !== 200) throw new Error("scan failed");
+const afterScan = { ...fresh, ...newOnVega.write.attendee };
+const followVega = decideComplete({ statuette: vega, attendee: afterScan, myStatuette: newOnVega.write.myStatuette }, { attendeeId: "a3", statuetteId: "S001", answers: null, at });
+const followWrite = (() => {
+  if (followVega.status !== 200 || !followVega.write) throw new Error("the Follow must complete bronze");
+  return followVega.write;
+})();
+const afterFollow = { attendee: { ...afterScan, ...followWrite.attendee }, myStatuette: followWrite.myStatuette };
+const answerQuiz = (answers: number[]) => decideComplete({ statuette: vega, ...afterFollow }, { attendeeId: "a3", statuetteId: "S001", answers, at });
+
+describe("decideComplete", () => {
+  test("a new account's scan of Vega offers the Follow, with its account and no quiz", () => {
+    expect(newOnVega.answer.statuette.next).toEqual({ tier: "bronze", kind: "Follow", title: follow.title, line: follow.line, points: 100, video: null, instagram: "cocacola", quiz: null });
+  });
+
+  test("the Follow claims the statuette: bronze, 100 points, no share and no shared video", () => {
+    expect(followVega.answer).toMatchObject({ tier: "bronze", pointsAdded: 100, balance: 100, alreadyCompleted: false });
+    expect(followWrite.completion).toEqual({ attendeeId: "a3", statuetteId: "S001", brandId: "coca-cola", tier: "bronze", kind: "Follow", at, points: 100 });
+    expect(followWrite).not.toHaveProperty("share");
+    expect(followWrite.counters).toEqual({
+      "coca-cola": { "completions.bronze": 1, "statuettes.S001.completions.bronze": 1, pointsGivenOut: 100 },
+      festival: { "completions.bronze": 1, pointsGivenOut: 100 },
+    });
+    expect(followWrite.myStatuette).toMatchObject({ tier: "bronze", position: vega.position });
+  });
+
+  test("the quiz comes next without its answers", () => {
+    expect(followWrite.myStatuette.next?.quiz).toEqual([
+      { question: "In which year was Coca-Cola first served?", options: ["1886", "1923", "1955"] },
+      { question: "In which city was Coca-Cola invented?", options: ["New York", "Atlanta", "Chicago"] },
+    ]);
+  });
+
+  test.each([[[0, 0]], [[1, 1]], [[0]], [[]]])("answers %j are wrong and nothing is written", (answers) => {
+    expect(answerQuiz(answers)).toEqual({ status: 409, answer: { error: "wrong_answers" } });
+  });
+
+  test("the right answers give silver and 250 points", () => {
+    const decision = answerQuiz([0, 1]);
+    expect(decision.answer).toMatchObject({ tier: "silver", pointsAdded: 250, balance: 350, alreadyCompleted: false });
+    expect(decision.status === 200 && decision.write?.completion.kind).toBe("Quiz");
+  });
+
+  test("a second Follow press writes nothing and answers alreadyCompleted, even with the quiz next", () => {
+    expect(decideComplete({ statuette: vega, ...afterFollow }, { attendeeId: "a3", statuetteId: "S001", answers: null, at })).toEqual({
+      status: 200,
+      answer: { ...followVega.answer, alreadyCompleted: true },
+      write: null,
+    });
+  });
+
+  test("a Follow press when the Follow is not next, and answers when no quiz is next, complete nothing", () => {
+    expect(decideComplete({ statuette: vega, attendee: demo, myStatuette: myVega }, { attendeeId: "a1", statuetteId: "S001", answers: null, at }).status).toBe(409);
+    expect(decideComplete({ statuette: vega, attendee: fresh, myStatuette: newOnVega.write.myStatuette }, { attendeeId: "a3", statuetteId: "S001", answers: [0, 1], at }).status).toBe(409);
+  });
+
+  test("a challenge the app cannot run completes nothing: a Follow with no account, a Quiz with no questions, a Video share with no video", () => {
+    const bare = (challenge: Challenge): Statuette => ({ ...vega, challenges: { bronze: { ...challenge, ...none }, silver: quiz, gold: video } });
+    const scan = (statuette: Statuette) => {
+      const done = decideScan({ statuette, brand: coca, attendee: fresh, myStatuette: null }, { attendeeId: "a3", statuetteId: "S001", at });
+      if (done.status !== 200) throw new Error("scan failed");
+      return { statuette, attendee: fresh, myStatuette: done.write.myStatuette };
+    };
+    expect(decideComplete(scan(bare(follow)), { attendeeId: "a3", statuetteId: "S001", answers: null, at }).status).toBe(409);
+    expect(decideComplete(scan(bare(quiz)), { attendeeId: "a3", statuetteId: "S001", answers: [], at }).status).toBe(409);
+    expect(decideVerifyShare(scan(bare(video)), { attendeeId: "a3", statuetteId: "S001", network: "instagram", at }).status).toBe(409);
+  });
+});
+
 test("every file in contract/samples is the answer of its type that the logic gives", () => {
   const scanOrion = decideScan({ statuette: orion, brand: coca, attendee: demo, myStatuette: myOrion }, { attendeeId: "a1", statuetteId: "S002", at });
-  const samples: Record<string, ScanAnswer | VerifyShareAnswer | ErrorAnswer> = {
+  const samples: Record<string, ScanAnswer | CompletionAnswer | ErrorAnswer> = {
     "scan-offered-gold.json": scanVega.answer,
     "scan-offered-nothing.json": scanOrion.answer,
     "verify-share.json": verifyVega.answer,
     "verify-share-already-completed.json": secondPress.answer,
+    "complete.json": followVega.answer,
+    "error-wrong-answers.json": answerQuiz([1, 0]).answer,
     "error-unauthenticated.json": { error: "unauthenticated" },
     "error-bad-request.json": { error: "bad_request" },
     "error-unknown-statuette.json": decideScan({ statuette: null, brand: null, attendee: demo, myStatuette: null }, { attendeeId: "a1", statuetteId: "X", at }).answer,

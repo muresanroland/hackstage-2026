@@ -1,9 +1,11 @@
-// The decisions of POST /api/scan and POST /api/verify-share, without Firestore: each takes the
+// The decisions of POST /api/scan, POST /api/verify-share and POST /api/complete, without Firestore: each takes the
 // documents the route has read in its transaction and returns what to write and what to answer.
 import { TIERS } from "./types.ts";
 import type {
   Attendee,
   Brand,
+  Challenge,
+  ChallengeKind,
   Completion,
   ErrorAnswer,
   LeaderboardEntry,
@@ -15,7 +17,7 @@ import type {
   Share,
   Statuette,
   Tier,
-  VerifyShareAnswer,
+  CompletionAnswer,
 } from "./types";
 
 export const POINTS: Record<Tier, number> = { bronze: 100, silver: 250, gold: 500 };
@@ -40,23 +42,29 @@ export type ScanDecision =
       };
     };
 
+/** What every completion writes. */
+export type CompletionWrite = {
+  completionId: string;
+  completion: Completion;
+  myStatuette: MyStatuette;
+  /** Merged into attendees/{attendeeId}. */
+  attendee: Required<Pick<Attendee, "balance" | "pointsEarned" | "claimed">>;
+  leaderboard: LeaderboardEntry;
+  counters: Increments;
+};
+
+/** write is null on a second try: nothing is written. */
+export type CompleteDecision =
+  | { status: 409; answer: ErrorAnswer }
+  | { status: 200; answer: CompletionAnswer; write: CompletionWrite | null };
+
 export type VerifyShareDecision =
   | { status: 409; answer: ErrorAnswer }
   | {
       status: 200;
-      answer: VerifyShareAnswer;
-      /** null on a second press: nothing is written. */
-      write: {
-        completionId: string;
-        completion: Completion;
-        /** A new document in shares. */
-        share: Share;
-        myStatuette: MyStatuette;
-        /** Merged into attendees/{attendeeId}. */
-        attendee: Required<Pick<Attendee, "balance" | "pointsEarned" | "claimed">>;
-        leaderboard: LeaderboardEntry;
-        counters: Increments;
-      } | null;
+      answer: CompletionAnswer;
+      /** A share also writes a new document in shares. */
+      write: (CompletionWrite & { share: Share }) | null;
     };
 
 const tierAfter = (tier: Tier | null): Tier | undefined => TIERS[tier ? TIERS.indexOf(tier) + 1 : 0];
@@ -64,8 +72,22 @@ const tierAfter = (tier: Tier | null): Tier | undefined => TIERS[tier ? TIERS.in
 export const nextChallenge = (statuette: Statuette, tier: Tier | null): NextChallenge | null => {
   const next = tierAfter(tier);
   if (!next || !statuette.challenges[next].released) return null;
-  const { kind, title, line, video } = statuette.challenges[next];
-  return { tier: next, kind, title, line, points: POINTS[next], video };
+  const { kind, title, line, video, instagram, quiz } = statuette.challenges[next];
+  return { tier: next, kind, title, line, points: POINTS[next], video, instagram, quiz: quiz && quiz.map(({ question, options }) => ({ question, options })) };
+};
+
+/** Whether the app can run the challenge: a Video share with its video, a Follow with its account, a Quiz with its questions. */
+const runnable = (challenge: Challenge): boolean => {
+  switch (challenge.kind) {
+    case "Video share":
+      return !!challenge.video;
+    case "Follow":
+      return !!challenge.instagram;
+    case "Quiz":
+      return !!challenge.quiz?.length;
+    default:
+      return false;
+  }
 };
 
 /** Only a bronze completion claims, so only it can reach a milestone. */
@@ -129,14 +151,16 @@ export function decideScan(
   };
 }
 
-/** Call after the share check has passed. */
-export function decideVerifyShare(
+/** Completes the attendee's next challenge if it is of `kind` and the app can run it. A second try at the last
+ * completion, when it was of `kind`, answers the same numbers with alreadyCompleted: true and writes nothing. */
+function completeNext(
   state: { statuette: Statuette | null; attendee: Attendee | null; myStatuette: MyStatuette | null },
-  input: { attendeeId: string; statuetteId: string; network: Network; at: Date },
-): VerifyShareDecision {
+  input: { attendeeId: string; statuetteId: string; at: Date },
+  kind: ChallengeKind,
+): CompleteDecision {
   const { statuette, attendee, myStatuette } = state;
-  const { attendeeId, statuetteId, network, at } = input;
-  const nothing: VerifyShareDecision = { status: 409, answer: { error: "nothing_to_complete" } };
+  const { attendeeId, statuetteId, at } = input;
+  const nothing: CompleteDecision = { status: 409, answer: { error: "nothing_to_complete" } };
   if (!statuette || !attendee || !myStatuette) return nothing;
 
   const balance = attendee.balance ?? 0;
@@ -145,10 +169,9 @@ export function decideVerifyShare(
   const tier = tierAfter(myStatuette.tier);
   const challenge = tier && statuette.challenges[tier];
 
-  if (!tier || !challenge || myStatuette.next?.tier !== tier || !challenge.released || challenge.kind !== "Video share") {
+  if (!tier || !challenge || myStatuette.next?.tier !== tier || !challenge.released || challenge.kind !== kind || !runnable(challenge)) {
     const last = myStatuette.completed.at(-1);
-    if (myStatuette.next || last?.kind !== "Video share") return nothing;
-    // A second press: the same numbers, nothing written.
+    if (last?.kind !== kind) return nothing;
     return {
       status: 200,
       answer: {
@@ -167,7 +190,7 @@ export function decideVerifyShare(
   const points = POINTS[tier];
   const claimedNow = claimed + (tier === "bronze" ? 1 : 0);
   const bonus = milestoneBonus(tier, claimedNow);
-  const { kind, title, video } = challenge;
+  const { title, video } = challenge;
   const mine: MyStatuette = {
     ...myStatuette,
     tier,
@@ -192,19 +215,49 @@ export function decideVerifyShare(
     write: {
       completionId: `${attendeeId}_${statuetteId}_${tier}`,
       completion: { attendeeId, statuetteId, brandId, tier, kind, at, points },
-      share: { statuetteId, brandId, tier, at, ageBand: attendee.ageBand, network },
       myStatuette: mine,
       attendee: attendeeNow,
       leaderboard: { nickname: attendee.nickname, pointsEarned: attendeeNow.pointsEarned },
       counters: {
-        [brandId ?? "organiser"]: {
-          [`completions.${tier}`]: 1,
-          [`statuettes.${statuetteId}.completions.${tier}`]: 1,
-          sharedVideos: 1,
-          pointsGivenOut: points,
-        },
-        festival: { [`completions.${tier}`]: 1, sharedVideos: 1, pointsGivenOut: points + bonus },
+        [brandId ?? "organiser"]: { [`completions.${tier}`]: 1, [`statuettes.${statuetteId}.completions.${tier}`]: 1, pointsGivenOut: points },
+        festival: { [`completions.${tier}`]: 1, pointsGivenOut: points + bonus },
       },
     },
   };
+}
+
+/** A Video share. Call after the share check has passed. */
+export function decideVerifyShare(
+  state: { statuette: Statuette | null; attendee: Attendee | null; myStatuette: MyStatuette | null },
+  input: { attendeeId: string; statuetteId: string; network: Network; at: Date },
+): VerifyShareDecision {
+  const { attendee } = state;
+  const decision = completeNext(state, input, "Video share");
+  if (decision.status === 409) return decision;
+  if (!decision.write || !attendee) return { ...decision, write: null };
+  const { completion, counters } = decision.write;
+  const { statuetteId, brandId, tier, at } = completion;
+  const shared = (id: string) => ({ ...counters[id], sharedVideos: 1 });
+  return {
+    ...decision,
+    write: {
+      ...decision.write,
+      share: { statuetteId, brandId, tier, at, ageBand: attendee.ageBand, network: input.network },
+      counters: { [brandId ?? "organiser"]: shared(brandId ?? "organiser"), festival: shared("festival") },
+    },
+  };
+}
+
+/** A Follow when answers is null (call after the follow check has passed), a Quiz when it holds the index picked per question. */
+export function decideComplete(
+  state: { statuette: Statuette | null; attendee: Attendee | null; myStatuette: MyStatuette | null },
+  input: { attendeeId: string; statuetteId: string; answers: number[] | null; at: Date },
+): CompleteDecision {
+  const { statuette, myStatuette } = state;
+  const { answers } = input;
+  if (!answers) return completeNext(state, input, "Follow");
+  const tier = myStatuette && tierAfter(myStatuette.tier);
+  const quiz = tier && statuette?.challenges[tier].kind === "Quiz" ? statuette.challenges[tier].quiz : null;
+  if (quiz && (answers.length !== quiz.length || quiz.some((q, i) => q.answer !== answers[i]))) return { status: 409, answer: { error: "wrong_answers" } };
+  return completeNext(state, input, "Quiz");
 }

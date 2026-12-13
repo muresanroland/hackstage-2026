@@ -1,4 +1,4 @@
-// What POST /api/scan and POST /api/verify-share share: the token, the error answers, typed reads
+// What the routes share: the token, the error answers, typed reads
 // and the counter increments. The decisions themselves are in contract/decide.ts.
 import { getAuth } from "firebase-admin/auth";
 import {

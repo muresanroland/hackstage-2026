@@ -1,6 +1,6 @@
 # web
 
-The Next.js app (App Router, TypeScript) of the festival scavenger hunt: a home page at `/` with a card per dashboard, the organiser dashboard at `/organiser`, the brand dashboard at `/brand/[brandId]`, and the attendee app's routes `POST /api/scan` and `POST /api/verify-share`. Hosted on Firebase App Hosting (`apphosting.yaml`). Needs Node 22 or later.
+The Next.js app (App Router, TypeScript) of the festival scavenger hunt: a home page at `/` with a card per dashboard, the organiser dashboard at `/organiser`, the brand dashboard at `/brand/[brandId]`, and the attendee app's routes `POST /api/scan`, `POST /api/verify-share` (a Video share) and `POST /api/complete` (a Follow, or a Quiz with its answers). Hosted on Firebase App Hosting (`apphosting.yaml`). Needs Node 22 or later.
 
 ## Commands
 
@@ -34,9 +34,9 @@ To see them on the emulator: start it (`firebase emulators:start --only firestor
 
 ## Contract
 
-`contract/types.ts` holds the types of every Firestore document and of both routes' bodies and answers, and the lists of tiers and age bands (`TIERS`, `AGE_BANDS`). `contract/decide.ts` holds the routes' decisions: `decideScan` and `decideVerifyShare` take the documents a route read and return what to write and what to answer, with no Firestore import. Times are a `Date` in a document (Firestore stores a Timestamp) and an ISO 8601 string in route JSON. `contract/decide.test.ts` also checks that each file in `../contract/samples/` is the answer the logic gives.
+`contract/types.ts` holds the types of every Firestore document and of every route's body and answer, and the lists of tiers and age bands (`TIERS`, `AGE_BANDS`). `contract/decide.ts` holds the routes' decisions: `decideScan`, `decideVerifyShare` and `decideComplete` take the documents a route read and return what to write and what to answer, with no Firestore import. Times are a `Date` in a document (Firestore stores a Timestamp) and an ISO 8601 string in route JSON. `contract/decide.test.ts` also checks that each file in `../contract/samples/` is the answer the logic gives.
 
-The routes (`app/api/scan/route.ts`, `app/api/verify-share/route.ts`) only verify the token, read the documents in one transaction, call the decision and write what it returns; their shared pieces are in `lib/routes.ts`. The share check is `lib/share-check.ts`, a stub that returns true. The counter documents must exist (the seed creates them): a route increments them with `update`.
+The routes (`app/api/scan/route.ts`, `app/api/verify-share/route.ts`, `app/api/complete/route.ts`) only verify the token, read the documents in one transaction, call the decision and write what it returns; their shared pieces are in `lib/routes.ts`. The share check and the follow check are in `lib/share-check.ts`, stubs that return true. A challenge completes only when the app can run it: a Video share with its `video`, a Follow with its `instagram` account, a Quiz with its `quiz` questions (the seed gives a Follow to Vega and Orion and the two-question quiz to Vega); a Quiz's answers stay on the server, and wrong ones answer 409 `wrong_answers`. The counter documents must exist (the seed creates them): a route increments them with `update`.
 
 ## Firebase
 

@@ -50,7 +50,10 @@ final class AttendeeStore {
     /// POST /api/scan. Throws RouteError.unknownStatuette (404) or .notOnboarded (409).
     var scan: (_ statuetteId: String) async throws -> ScanAnswer
     /// POST /api/verify-share. Throws RouteError.nothingToComplete (409).
-    var verifyShare: (_ statuetteId: String, _ network: Network) async throws -> VerifyShareAnswer
+    var verifyShare: (_ statuetteId: String, _ network: Network) async throws -> CompletionAnswer
+    /// POST /api/complete: a Follow with answers nil, a Quiz with the option picked per question.
+    /// Throws RouteError.nothingToComplete or .wrongAnswers (409).
+    var complete: (_ statuetteId: String, _ answers: [Int]?) async throws -> CompletionAnswer
 
     init(
         signIn: @escaping () async throws -> String,
@@ -59,7 +62,8 @@ final class AttendeeStore {
         updates: @escaping (_ attendeeId: String) -> AsyncThrowingStream<StoreUpdate, Error>,
         fetchLeaderboard: @escaping (_ pointsEarned: Int) async throws -> Leaderboard,
         scan: @escaping (_ statuetteId: String) async throws -> ScanAnswer,
-        verifyShare: @escaping (_ statuetteId: String, _ network: Network) async throws -> VerifyShareAnswer
+        verifyShare: @escaping (_ statuetteId: String, _ network: Network) async throws -> CompletionAnswer,
+        complete: @escaping (_ statuetteId: String, _ answers: [Int]?) async throws -> CompletionAnswer
     ) {
         self.signIn = signIn
         self.isOnboarded = isOnboarded
@@ -68,6 +72,7 @@ final class AttendeeStore {
         self.fetchLeaderboard = fetchLeaderboard
         self.scan = scan
         self.verifyShare = verifyShare
+        self.complete = complete
     }
 
     /// Signs in, then reads the attendee document once: missing means onboarding, present means the tabs.
@@ -159,8 +164,17 @@ final class AttendeeStore {
         },
         verifyShare: { statuetteId, network in
             try await post("api/verify-share", ["statuetteId": statuetteId, "network": network.rawValue])
+        },
+        complete: { statuetteId, answers in
+            try await post("api/complete", CompleteBody(statuetteId: statuetteId, answers: answers))
         }
     )
+
+    /// The body of POST /api/complete; answers is left out when nil.
+    private struct CompleteBody: Encodable {
+        var statuetteId: String
+        var answers: [Int]?
+    }
 
     /// The demo attendee with `points` as balance and points earned, ranked 2,150th (1,300th from 950 points earned,
     /// after the stage's gold completion), their two statuettes (Vega at silver with its gold Video share next,
@@ -194,7 +208,8 @@ final class AttendeeStore {
                 return Leaderboard(top: top, rank: pointsEarned >= 950 ? 1300 : 2150)
             },
             scan: { _ in throw RouteError.unknownStatuette },
-            verifyShare: { _, _ in throw RouteError.nothingToComplete }
+            verifyShare: { _, _ in throw RouteError.nothingToComplete },
+            complete: { _, _ in throw RouteError.nothingToComplete }
         )
     }
 
@@ -215,7 +230,7 @@ final class AttendeeStore {
     }
 
     /// Posts to a route with the attendee's Firebase ID token as bearer.
-    private static func post<Answer: Decodable>(_ path: String, _ body: [String: String]) async throws -> Answer {
+    private static func post<Answer: Decodable>(_ path: String, _ body: some Encodable) async throws -> Answer {
         guard let attendee = Auth.auth().currentUser else { throw RouteError.unauthenticated }
         var request = URLRequest(url: Config.routesBaseURL.appending(path: path))
         request.httpMethod = "POST"
@@ -232,7 +247,7 @@ extension MyStatuette {
     static let sampleVega = MyStatuette(
         statuetteId: "S001", hintId: "h7k2q9", name: "Vega", brandId: "coca-cola", brandName: "Coca-Cola", tier: .silver,
         completed: [
-            CompletedChallenge(tier: .bronze, kind: .photo, title: "Photo with the astronaut", at: Date(timeIntervalSince1970: 1_797_084_300)),
+            CompletedChallenge(tier: .bronze, kind: .follow, title: "Follow Coca-Cola on Instagram", at: Date(timeIntervalSince1970: 1_797_084_300)),
             CompletedChallenge(tier: .silver, kind: .quiz, title: "Coca-Cola quiz", at: Date(timeIntervalSince1970: 1_797_088_800)),
         ],
         next: NextChallenge(
@@ -245,7 +260,7 @@ extension MyStatuette {
     static let sampleOrion = MyStatuette(
         statuetteId: "S002", hintId: "h3m8x1", name: "Orion", brandId: "coca-cola", brandName: "Coca-Cola", tier: .bronze,
         completed: [
-            CompletedChallenge(tier: .bronze, kind: .photo, title: "Photo with the astronaut", at: Date(timeIntervalSince1970: 1_797_084_300)),
+            CompletedChallenge(tier: .bronze, kind: .follow, title: "Follow Coca-Cola on Instagram", at: Date(timeIntervalSince1970: 1_797_084_300)),
         ],
         next: nil, position: Position(x: 57, y: 33), scans: 2
     )

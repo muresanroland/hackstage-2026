@@ -50,8 +50,8 @@ final class StatuetteHuntTests: XCTestCase {
                 _ = try routeDecoder.decode(ErrorAnswer.self, from: data)
             } else if name.hasPrefix("scan-") {
                 _ = try routeDecoder.decode(ScanAnswer.self, from: data)
-            } else if name.hasPrefix("verify-share") {
-                _ = try routeDecoder.decode(VerifyShareAnswer.self, from: data)
+            } else if name.hasPrefix("verify-share") || name.hasPrefix("complete") {
+                _ = try routeDecoder.decode(CompletionAnswer.self, from: data)
             } else {
                 XCTFail("No model for \(name)")
             }
@@ -75,8 +75,11 @@ final class StatuetteHuntTests: XCTestCase {
         XCTAssertThrowsError(try routeAnswer(sample("error-not-onboarded"), status: 409) as ScanAnswer) {
             XCTAssertEqual($0 as? RouteError, .notOnboarded)
         }
-        XCTAssertThrowsError(try routeAnswer(sample("error-nothing-to-complete"), status: 409) as VerifyShareAnswer) {
+        XCTAssertThrowsError(try routeAnswer(sample("error-nothing-to-complete"), status: 409) as CompletionAnswer) {
             XCTAssertEqual($0 as? RouteError, .nothingToComplete)
+        }
+        XCTAssertThrowsError(try routeAnswer(sample("error-wrong-answers"), status: 409) as CompletionAnswer) {
+            XCTAssertEqual($0 as? RouteError, .wrongAnswers)
         }
         XCTAssertThrowsError(try routeAnswer(Data("<html>".utf8), status: 502) as ScanAnswer) {
             XCTAssertEqual(($0 as? URLError)?.code, .badServerResponse)
@@ -200,8 +203,8 @@ final class StatuetteHuntTests: XCTestCase {
         XCTAssertEqual(orion.statuette, .sampleOrion)
     }
 
-    func testThePreviewsVerifyShareAnswerIsTheContractSample() throws {
-        let answer: VerifyShareAnswer = try routeAnswer(sample("verify-share"), status: 200)
+    func testThePreviewsCompletionAnswerIsTheContractSample() throws {
+        let answer: CompletionAnswer = try routeAnswer(sample("verify-share"), status: 200)
         XCTAssertEqual(answer, .sample)
     }
 
@@ -219,7 +222,7 @@ final class StatuetteHuntTests: XCTestCase {
         XCTAssertEqual(again.balanceBefore, 950)
         XCTAssertEqual(again.nowAffordable(rewards), [])
 
-        var claim = VerifyShareAnswer.sample
+        var claim = CompletionAnswer.sample
         claim.tier = .bronze
         claim.pointsAdded = 100
         claim.milestoneBonus = 500
@@ -277,6 +280,94 @@ final class StatuetteHuntTests: XCTestCase {
         await challenge.verify(store)
         XCTAssertEqual(challenge.step, .video(shared: .tiktok))
         XCTAssertNotNil(challenge.alert)
+    }
+
+    func testTheFollowAnswerBringsTheQuizWithoutItsAnswers() throws {
+        let answer: CompletionAnswer = try routeAnswer(sample("complete"), status: 200)
+        XCTAssertEqual(answer.tier, .bronze)
+        XCTAssertEqual(answer.statuette.completed.map(\.kind), [.follow])
+        XCTAssertEqual(answer.statuette.next?.kind, .quiz)
+        XCTAssertEqual(answer.statuette.next?.quiz?.map(\.options.count), [3, 3])
+    }
+
+    /// Start shows only for what the app can run, as the server checks.
+    func testOnlyAVideoShareWithItsVideoAFollowWithItsAccountAndAQuizWithQuestionsCanStart() throws {
+        let video = try XCTUnwrap(MyStatuette.sampleVega.next)
+        let quiz = try XCTUnwrap(try followQuiz(sample("complete")).statuette.next)
+        var follow = video
+        follow.kind = .follow
+        follow.video = nil
+        XCTAssertTrue(video.runnable)
+        XCTAssertTrue(quiz.runnable)
+        XCTAssertFalse(follow.runnable)
+        follow.instagram = "cocacola"
+        XCTAssertTrue(follow.runnable)
+
+        var bare = video
+        bare.video = nil
+        XCTAssertFalse(bare.runnable)
+        bare.kind = .quiz
+        bare.quiz = []
+        XCTAssertFalse(bare.runnable)
+        bare.kind = .photo
+        XCTAssertFalse(bare.runnable)
+        bare.kind = .tryOut
+        XCTAssertFalse(bare.runnable)
+    }
+
+    func testAFollowOpensInstagramThenVerifyCompletesItWithoutAnswers() async throws {
+        let store = AttendeeStore.sample(onboarded: true)
+        try await store.listen(attendeeId: "sample-attendee")
+        let claim: CompletionAnswer = try routeAnswer(sample("complete"), status: 200)
+        var posted: (String, [Int]?)?
+        store.complete = { statuetteId, answers in
+            posted = (statuetteId, answers)
+            return claim
+        }
+        var statuette = claim.statuette
+        statuette.tier = nil
+        statuette.completed = []
+        statuette.next = NextChallenge(tier: .bronze, kind: .follow, title: "Follow Coca-Cola on Instagram", line: "", points: 100, instagram: "cocacola")
+        let challenge = FollowQuiz(statuette: statuette)
+        var opened: URL?
+        challenge.open = { opened = $0 }
+
+        await challenge.send(store)
+        XCTAssertNil(posted, "Verify waits for the follow")
+
+        challenge.follow()
+        XCTAssertEqual(opened, URL(string: "https://www.instagram.com/cocacola"), "The simulator has no Instagram: the web")
+        XCTAssertEqual(challenge.step, .followed)
+        await challenge.send(store)
+        XCTAssertEqual(posted?.0, "S001")
+        XCTAssertNil(posted?.1)
+        XCTAssertEqual(challenge.step, .gold(Completion(answer: claim, tierBefore: nil, rankBefore: 2150, rankAfter: 2150)))
+    }
+
+    func testAQuizSendsOnlyWhenEveryQuestionIsAnsweredAndSaysSoWhenWrong() async throws {
+        let store = AttendeeStore.sample(onboarded: true)
+        var posted: [Int]??
+        store.complete = { _, answers in
+            posted = answers
+            throw RouteError.wrongAnswers
+        }
+        let challenge = try followQuiz(sample("complete"))
+        challenge.answers[0] = 0
+        await challenge.send(store)
+        XCTAssertNil(posted, "One question is not answered")
+
+        challenge.answers[1] = 2
+        await challenge.send(store)
+        XCTAssertEqual(posted, .some([0, 2]))
+        XCTAssertEqual(challenge.step, .ready)
+        XCTAssertEqual(challenge.alert, "Not quite. Check your answers and try again.")
+        XCTAssertEqual(challenge.answers, [0, 2], "The picks stay, to change one")
+    }
+
+    /// The Quiz on Vega that the Follow answer brings next.
+    private func followQuiz(_ data: Data) throws -> FollowQuiz {
+        let answer: CompletionAnswer = try routeAnswer(data, status: 200)
+        return FollowQuiz(statuette: answer.statuette)
     }
 
     /// The Video share challenge of Vega, the stage statuette, as the scan sample offers it.

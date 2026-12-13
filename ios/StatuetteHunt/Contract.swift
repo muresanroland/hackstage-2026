@@ -9,6 +9,7 @@ enum Tier: String, Decodable, CaseIterable {
 }
 
 enum ChallengeKind: String, Decodable {
+    case follow = "Follow"
     case photo = "Photo"
     case quiz = "Quiz"
     case tryOut = "Try-out"
@@ -92,6 +93,28 @@ struct NextChallenge: Decodable, Hashable {
     var points: Int
     /// A bundled video's file name without extension, nil unless a Video share has one.
     var video: String?
+    /// The Instagram account to follow, without the @, nil unless a Follow has one.
+    var instagram: String?
+    /// The questions without their answers, nil unless a Quiz has them.
+    var quiz: [QuizQuestion]?
+}
+
+struct QuizQuestion: Decodable, Hashable {
+    var question: String
+    var options: [String]
+}
+
+extension NextChallenge {
+    /// Whether the app can run it, as the server checks: a Video share with its video, a Follow with its account,
+    /// a Quiz with its questions. Photo and Try-out are not in the app.
+    var runnable: Bool {
+        switch kind {
+        case .videoShare: video != nil
+        case .follow: instagram != nil
+        case .quiz: !(quiz ?? []).isEmpty
+        case .photo, .tryOut: false
+        }
+    }
 }
 
 /// leaderboard/{attendeeId}.
@@ -132,8 +155,8 @@ struct ScanAnswer: Decodable, Equatable {
     var offered: Tier?
 }
 
-/// 200 of POST /api/verify-share.
-struct VerifyShareAnswer: Decodable, Equatable {
+/// 200 of POST /api/verify-share and POST /api/complete.
+struct CompletionAnswer: Decodable, Equatable {
     var tier: Tier
     var pointsAdded: Int
     var milestoneBonus: Int
@@ -143,13 +166,15 @@ struct VerifyShareAnswer: Decodable, Equatable {
     var alreadyCompleted: Bool
 }
 
-/// The error a route answers: 401, 400 (both routes); 404 unknown_statuette, 409 not_onboarded (scan); 409 nothing_to_complete (verify-share).
+/// The error a route answers: 401, 400 (every route); 404 unknown_statuette, 409 not_onboarded (scan);
+/// 409 nothing_to_complete (verify-share, complete); 409 wrong_answers (complete).
 enum RouteError: String, Decodable, Error {
     case unauthenticated
     case badRequest = "bad_request"
     case unknownStatuette = "unknown_statuette"
     case notOnboarded = "not_onboarded"
     case nothingToComplete = "nothing_to_complete"
+    case wrongAnswers = "wrong_answers"
 }
 
 struct ErrorAnswer: Decodable, Equatable {

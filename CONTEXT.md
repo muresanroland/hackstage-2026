@@ -36,8 +36,12 @@ _Avoid_: Adoption, assignment
 A task a brand sets on one of its statuettes for attendees to do. A statuette has one challenge per tier. An attendee starts a challenge only from a scan of its statuette.
 
 **Challenge kind**:
-What a challenge asks for: Photo, Quiz, Try-out or Video share.
+What a challenge asks for: Follow, Photo, Quiz, Try-out or Video share.
 _Avoid_: Challenge type
+
+**Follow**:
+The challenge kind where the attendee follows the brand's Instagram account and has the follow verified.
+_Avoid_: Like, subscribe
 
 **Video share**:
 The challenge kind where the attendee takes a selfie, receives a generated video, shares it and has the share verified.

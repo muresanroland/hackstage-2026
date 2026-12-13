@@ -50,17 +50,22 @@ test("Vega and Orion carry the pinned numbers, positions and challenges", () => 
   expect(vega).toMatchObject({ name: "Vega", brandId: "coca-cola", position: { x: 31, y: 65 } });
   expect(orion).toMatchObject({ name: "Orion", brandId: "coca-cola", position: { x: 57, y: 33 } });
   expect([vega.challenges.bronze, vega.challenges.silver, vega.challenges.gold].map((c) => [c.kind, c.released])).toEqual([
-    ["Photo", true],
+    ["Follow", true],
     ["Quiz", true],
     ["Video share", true],
   ]);
   expect([orion.challenges.bronze, orion.challenges.silver, orion.challenges.gold].map((c) => [c.kind, c.released])).toEqual([
-    ["Photo", true],
+    ["Follow", true],
     ["Try-out", false],
     ["Quiz", false],
   ]);
   const withVideo = Object.entries(seed.statuettes).filter(([, s]) => Object.values(s.challenges).some((c) => c.video));
   expect(withVideo.map(([id]) => id)).toEqual(["S001"]);
+  // What the app needs to run a Follow and a Quiz: only Vega and Orion have it.
+  const having = (field: "instagram" | "quiz") => Object.entries(seed.statuettes).filter(([, s]) => Object.values(s.challenges).some((c) => c[field])).map(([id]) => id);
+  expect(having("instagram")).toEqual(["S001", "S002"]);
+  expect(having("quiz")).toEqual(["S001"]);
+  expect(vega.challenges.silver.quiz?.length).toBe(2);
 });
 
 test("100 statuettes with the decided allocation, each inside the site outline, its hint circle around it", () => {

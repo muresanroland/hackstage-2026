@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The statuette screen: the astronaut in the attendee's tier, the next challenge or "Challenge completed",
-/// then the completed challenges. Start shows only when the screen was reached by a scan.
+/// then the completed challenges. Start shows only when the screen was reached by a scan and the app can run the challenge.
 struct StatuetteScreen: View {
     let statuette: MyStatuette
     /// Start's action; nil when the screen was not reached by a scan.
@@ -98,7 +98,12 @@ struct StatuetteScreen: View {
                 .font(.title3.weight(.semibold))
             Text(next.line)
                 .foregroundStyle(.secondary)
-            if let start {
+            if !next.runnable {
+                Text("This challenge is not in the app yet")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(12)
+            } else if let start {
                 Button(action: start) { Text("Start").cta() }
             } else {
                 Text("Scan the statuette to start")
@@ -252,7 +257,10 @@ private var vegaAtGold: MyStatuette {
 private let unclaimed = MyStatuette(
     statuetteId: "S002", hintId: "h3m8x1", name: "Orion", brandId: "coca-cola", brandName: "Coca-Cola", tier: nil,
     completed: [],
-    next: NextChallenge(tier: .bronze, kind: .photo, title: "Photo with the astronaut", line: "Take a photo with the astronaut.", points: 100),
+    next: NextChallenge(
+        tier: .bronze, kind: .follow, title: "Follow Coca-Cola on Instagram",
+        line: "Follow the brand on Instagram, then come back and press Verify.", points: 100, instagram: "cocacola"
+    ),
     position: nil, scans: 1
 )
 
