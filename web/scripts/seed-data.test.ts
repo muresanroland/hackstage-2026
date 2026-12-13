@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { decideScan, decideVerifyShare } from "../contract/decide.ts";
+import { decideComplete, decideScan, decideVerifyShare } from "../contract/decide.ts";
 import { checkSeed, demoDocuments, generateSeed, insideSite, rankFor } from "./seed-data.ts";
 
 const now = new Date("2026-12-12T20:00:00.000Z");
@@ -45,10 +45,10 @@ test("the festival and Coca-Cola carry the decided numbers", () => {
 
 test("Vega and Orion carry the pinned numbers, positions and challenges", () => {
   expect(cola.statuettes?.S001).toEqual({ scans: 742, uniqueVisitors: 431, completions: { bronze: 298, silver: 117, gold: 31 } });
-  expect(cola.statuettes?.S002).toEqual({ scans: 511, uniqueVisitors: 322, completions: { bronze: 214, silver: 0, gold: 0 } });
+  expect(seed.counters["red-bull"].statuettes?.S002).toEqual({ scans: 511, uniqueVisitors: 322, completions: { bronze: 214, silver: 84, gold: 22 } });
   const { S001: vega, S002: orion } = seed.statuettes;
   expect(vega).toMatchObject({ name: "Vega", brandId: "coca-cola", position: { x: 31, y: 65 } });
-  expect(orion).toMatchObject({ name: "Orion", brandId: "coca-cola", position: { x: 57, y: 33 } });
+  expect(orion).toMatchObject({ name: "Orion", brandId: "red-bull", position: { x: 57, y: 33 } });
   expect([vega.challenges.bronze, vega.challenges.silver, vega.challenges.gold].map((c) => [c.kind, c.released])).toEqual([
     ["Follow", true],
     ["Quiz", true],
@@ -56,16 +56,44 @@ test("Vega and Orion carry the pinned numbers, positions and challenges", () => 
   ]);
   expect([orion.challenges.bronze, orion.challenges.silver, orion.challenges.gold].map((c) => [c.kind, c.released])).toEqual([
     ["Follow", true],
-    ["Try-out", false],
-    ["Quiz", false],
+    ["Quiz", true],
+    ["Video share", true],
   ]);
-  const withVideo = Object.entries(seed.statuettes).filter(([, s]) => Object.values(s.challenges).some((c) => c.video));
-  expect(withVideo.map(([id]) => id)).toEqual(["S001"]);
-  // What the app needs to run a Follow and a Quiz: only Vega and Orion have it.
-  const having = (field: "instagram" | "quiz") => Object.entries(seed.statuettes).filter(([, s]) => Object.values(s.challenges).some((c) => c[field])).map(([id]) => id);
-  expect(having("instagram")).toEqual(["S001", "S002"]);
-  expect(having("quiz")).toEqual(["S001"]);
-  expect(vega.challenges.silver.quiz?.length).toBe(2);
+  // What the app needs to run a Follow, a Quiz and a Video share: only Vega and Orion have it, each its brand's.
+  const having = (field: "instagram" | "quiz" | "video") => Object.entries(seed.statuettes).filter(([, s]) => Object.values(s.challenges).some((c) => c[field])).map(([id]) => id);
+  for (const field of ["instagram", "quiz", "video"] as const) expect(having(field)).toEqual(["S001", "S002"]);
+  expect([vega, orion].map((s) => [s.challenges.bronze.instagram, s.challenges.silver.quiz?.length, s.challenges.gold.video])).toEqual([
+    ["cocacola", 2, "coca-cola-nibiru"],
+    ["redbull", 3, "red-bull-nibiru"],
+  ]);
+  expect([vega, orion].map((s) => [s.challenges.bronze.title, s.challenges.silver.title, s.challenges.silver.line])).toEqual([
+    ["Follow Coca-Cola on Instagram", "Coca-Cola quiz", "Answer two questions about the brand."],
+    ["Follow Red Bull on Instagram", "Red Bull quiz", "Answer three questions about the brand."],
+  ]);
+});
+
+test("a new account goes through Orion: the Follow, the three-question quiz, then the Video share", () => {
+  const { S002: orion } = seed.statuettes;
+  const id = { attendeeId: "new", statuetteId: "S002", at: now };
+  const scan = decideScan({ statuette: orion, brand: seed.brands["red-bull"], attendee: { nickname: "new", ageBand: "18-24" }, myStatuette: null }, id);
+  if (scan.status !== 200) throw new Error("scan failed");
+  expect(scan.answer.statuette).toMatchObject({ brandName: "Red Bull", next: { tier: "bronze", kind: "Follow", instagram: "redbull" } });
+  expect(Object.keys(scan.write.counters)).toEqual(["red-bull", "festival"]);
+
+  let state = { statuette: orion, attendee: { nickname: "new", ageBand: "18-24" as const, ...scan.write.attendee }, myStatuette: scan.write.myStatuette };
+  const completed = (decision: ReturnType<typeof decideComplete>) => {
+    if (decision.status !== 200 || !decision.write) throw new Error(`expected a completion, got ${JSON.stringify(decision.answer)}`);
+    state = { ...state, attendee: { ...state.attendee, ...decision.write.attendee }, myStatuette: decision.write.myStatuette };
+    return decision.answer;
+  };
+  expect(completed(decideComplete(state, { ...id, answers: null }))).toMatchObject({ tier: "bronze", balance: 100 });
+  expect(state.myStatuette.next?.quiz?.map((q) => q.options.length)).toEqual([3, 3, 3]);
+
+  const answers = (orion.challenges.silver.quiz ?? []).map((q) => q.answer);
+  expect(decideComplete(state, { ...id, answers: answers.slice(0, 2) }).status).toBe(409);
+  expect(completed(decideComplete(state, { ...id, answers }))).toMatchObject({ tier: "silver", balance: 350 });
+  expect(state.myStatuette.next).toMatchObject({ tier: "gold", kind: "Video share", video: "red-bull-nibiru" });
+  expect(completed(decideVerifyShare(state, { ...id, network: "instagram" }))).toMatchObject({ tier: "gold", balance: 850 });
 });
 
 test("100 statuettes with the decided allocation, each inside the site outline, its hint circle around it", () => {
@@ -135,13 +163,14 @@ test("two calls give identical output", () => {
   expect(generateSeed(now)).toEqual(seed);
 });
 
-test("the demo attendee is at 450 points, silver on Vega and bronze on Orion, and the stage scan goes as planned", () => {
+test("the demo attendee is at 450 points, silver on Vega and bronze on Orion with its quiz next, and the stage scan goes as planned", () => {
   const demo = demoDocuments(seed, "stage-phone", "nova", now);
-  expect(demo.attendee).toEqual({ balance: 450, pointsEarned: 450, claimed: 2, scans: 4, brandsScanned: ["coca-cola"] });
+  expect(demo.attendee).toEqual({ balance: 450, pointsEarned: 450, claimed: 2, scans: 4, brandsScanned: ["coca-cola", "red-bull"] });
   expect(demo.leaderboard).toEqual({ nickname: "nova", pointsEarned: 450 });
   expect(Object.keys(demo.completions)).toEqual(["stage-phone_S001_bronze", "stage-phone_S001_silver", "stage-phone_S002_bronze"]);
   expect(demo.statuettes.S001).toMatchObject({ tier: "silver", position: { x: 31, y: 65 }, next: { tier: "gold", kind: "Video share", points: 500, video: "coca-cola-nibiru" } });
-  expect(demo.statuettes.S002).toMatchObject({ tier: "bronze", next: null, position: { x: 57, y: 33 } });
+  expect(demo.statuettes.S002).toMatchObject({ brandName: "Red Bull", tier: "bronze", next: { tier: "silver", kind: "Quiz", points: 250 }, position: { x: 57, y: 33 } });
+  expect(demo.statuettes.S002.next?.quiz).toHaveLength(3);
 
   // The stage scan: scans +1, unique visitors unmoved; then the gold Video share.
   const attendee = { nickname: "nova", ageBand: "25-34" as const, ...demo.attendee };

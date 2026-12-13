@@ -178,7 +178,7 @@ final class AttendeeStore {
 
     /// The demo attendee with `points` as balance and points earned, ranked 2,150th (1,300th from 950 points earned,
     /// after the stage's gold completion), their two statuettes (Vega at silver with its gold Video share next,
-    /// Orion at bronze), 100 hints and the seeded rewards.
+    /// Orion at bronze with its silver Quiz next), 100 hints and the seeded rewards.
     static func sample(onboarded: Bool, points: Int = 450) -> AttendeeStore {
         AttendeeStore(
             signIn: { "sample-attendee" },
@@ -242,7 +242,7 @@ final class AttendeeStore {
     }
 }
 
-/// The demo attendee's statuettes in the sample store, as contract/samples/scan-offered-gold.json and scan-offered-nothing.json have them.
+/// The demo attendee's statuettes in the sample store, as contract/samples/scan-offered-gold.json and scan-offered-silver.json have them.
 extension MyStatuette {
     static let sampleVega = MyStatuette(
         statuetteId: "S001", hintId: "h7k2q9", name: "Vega", brandId: "coca-cola", brandName: "Coca-Cola", tier: .silver,
@@ -258,10 +258,18 @@ extension MyStatuette {
     )
 
     static let sampleOrion = MyStatuette(
-        statuetteId: "S002", hintId: "h3m8x1", name: "Orion", brandId: "coca-cola", brandName: "Coca-Cola", tier: .bronze,
+        statuetteId: "S002", hintId: "h3m8x1", name: "Orion", brandId: "red-bull", brandName: "Red Bull", tier: .bronze,
         completed: [
-            CompletedChallenge(tier: .bronze, kind: .follow, title: "Follow Coca-Cola on Instagram", at: Date(timeIntervalSince1970: 1_797_084_300)),
+            CompletedChallenge(tier: .bronze, kind: .follow, title: "Follow Red Bull on Instagram", at: Date(timeIntervalSince1970: 1_797_084_300)),
         ],
-        next: nil, position: Position(x: 57, y: 33), scans: 2
+        next: NextChallenge(
+            tier: .silver, kind: .quiz, title: "Red Bull quiz", line: "Answer three questions about the brand.", points: 250,
+            quiz: [
+                QuizQuestion(question: "In which country was Red Bull founded?", options: ["Germany", "Austria", "Switzerland"]),
+                QuizQuestion(question: "In which year was the first can of Red Bull sold?", options: ["1987", "1997", "2007"]),
+                QuizQuestion(question: "What does Red Bull give you, by its slogan?", options: ["Power", "Energy", "Wings"]),
+            ]
+        ),
+        position: Position(x: 57, y: 33), scans: 2
     )
 }

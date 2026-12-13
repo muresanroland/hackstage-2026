@@ -65,7 +65,7 @@ const GROUPS: [string, string, number, number][] = [
 const FESTIVAL_VISITORS = 6480;
 const PINNED: Record<string, Numbers> = {
   S001: { scans: 742, uniqueVisitors: 431, completions: { bronze: 298, silver: 117, gold: 31 } },
-  S002: { scans: 511, uniqueVisitors: 322, completions: { bronze: 214, silver: 0, gold: 0 } },
+  S002: { scans: 511, uniqueVisitors: 322, completions: { bronze: 214, silver: 84, gold: 22 } },
 };
 const COCA_COLA = { uniqueVisitors: 4210, completions: { bronze: 3880, silver: 1210, gold: 268 }, sharedVideos: 241, redemptions: 186 };
 const AGE_SPLIT = [38, 34, 19, 9];
@@ -85,14 +85,24 @@ const NAMES = [
 const NICK_A = "luna,orbit,comet,nova,astro,cosmo,star,pixel,solar,neon,echo,zen,sky,moon,rocket,meteor,dust,ion,quasar,pulsar,atom,laser,retro,turbo,halo,flux,vibe,beat,bass,disco".split(",");
 const NICK_B = "kid,fan,girl,boy,cat,fox,wolf,owl,bee,ray,jet,pop,wave,drop,glow,dash,loop,byte,zap,spin".split(",");
 
-/** The stage statuette's video, bundled in the iOS app. */
+/** The brand of each pinned statuette: Vega, the stage statuette, is Coca-Cola's and Orion is Red Bull's. */
+const PINNED_GROUPS = ["coca-cola", "red-bull"];
+/** The videos of Vega's and Orion's Video shares, bundled in the iOS app. */
 const VEGA_VIDEO = "coca-cola-nibiru";
-/** Coca-Cola's Instagram account, the bronze Follow on Vega and Orion. */
+const ORION_VIDEO = "red-bull-nibiru";
+/** The Instagram accounts of the bronze Follow on Vega and on Orion. */
 const COCA_COLA_INSTAGRAM = "cocacola";
+const RED_BULL_INSTAGRAM = "redbull";
 /** Vega's silver Quiz. */
 const VEGA_QUIZ = [
   { question: "In which year was Coca-Cola first served?", options: ["1886", "1923", "1955"], answer: 0 },
   { question: "In which city was Coca-Cola invented?", options: ["New York", "Atlanta", "Chicago"], answer: 1 },
+];
+/** Orion's silver Quiz. */
+const ORION_QUIZ = [
+  { question: "In which country was Red Bull founded?", options: ["Germany", "Austria", "Switzerland"], answer: 1 },
+  { question: "In which year was the first can of Red Bull sold?", options: ["1987", "1997", "2007"], answer: 0 },
+  { question: "What does Red Bull give you, by its slogan?", options: ["Power", "Energy", "Wings"], answer: 2 },
 ];
 const LINES: Record<ChallengeKind, string> = {
   Follow: "Follow the brand on Instagram, then come back and press Verify.",
@@ -167,13 +177,13 @@ export function generateSeed(now: Date): Seed {
     return { position: { x: round2(p.x), y: round2(p.y) }, hint: { x: round2(p.x + Math.cos(a) * d), y: round2(p.y + (Math.sin(a) * d * W) / H) } };
   });
 
-  // Allocation: S001 and S002 are Coca-Cola's, the other 98 shuffled over the brands and the organiser.
-  const slots = GROUPS.flatMap(([id, , count]) => Array<string>(id === "coca-cola" ? count - 2 : count).fill(id));
+  // Allocation: S001 is Coca-Cola's and S002 Red Bull's, the other 98 shuffled over the brands and the organiser.
+  const slots = GROUPS.flatMap(([id, , count]) => Array<string>(count - PINNED_GROUPS.filter((group) => group === id).length).fill(id));
   for (let i = slots.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [slots[i], slots[j]] = [slots[j], slots[i]];
   }
-  const groupOf = ["coca-cola", "coca-cola", ...slots];
+  const groupOf = [...PINNED_GROUPS, ...slots];
 
   // Challenges: per group, the k-th statuette releases bronze only, then silver too, then gold too, in turn.
   const released = new Map<string, number>();
@@ -195,9 +205,9 @@ export function generateSeed(now: Date): Seed {
       };
     else if (i === 1)
       challenges = {
-        bronze: challenge("Follow", brandName, true, { instagram: COCA_COLA_INSTAGRAM }),
-        silver: challenge("Try-out", brandName, false),
-        gold: challenge("Quiz", brandName, false),
+        bronze: challenge("Follow", brandName, true, { instagram: RED_BULL_INSTAGRAM }),
+        silver: { ...challenge("Quiz", brandName, true, { quiz: ORION_QUIZ }), line: "Answer three questions about the brand." },
+        gold: challenge("Video share", brandName, true, { video: ORION_VIDEO }),
       };
     else {
       const k = released.get(group) ?? 0;
@@ -328,7 +338,7 @@ function weighted<T>(items: T[], weights: number[], r: number): T {
 export const rankFor = (seed: Seed, points: number) =>
   1 + Object.values(seed.leaderboard).filter((entry) => entry.pointsEarned > points).length;
 
-/** The demo attendee's documents: silver on Vega with its gold Video share next, bronze on Orion, 450 points. */
+/** The demo attendee's documents: silver on Vega with its gold Video share next, bronze on Orion with its silver Quiz next, 450 points. */
 export function demoDocuments(seed: Seed, attendeeId: string, nickname: string, now: Date) {
   const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
   const vega = seed.statuettes.S001;

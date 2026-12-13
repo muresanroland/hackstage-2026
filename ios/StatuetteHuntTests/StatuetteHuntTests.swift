@@ -191,16 +191,24 @@ final class StatuetteHuntTests: XCTestCase {
         let claimed = claimedStatuettes(statuettes)
         XCTAssertEqual(claimed.map(\.name), ["Vega", "Orion"])
         XCTAssertEqual(claimed.count, store.attendee?.claimed)
-        XCTAssertEqual(claimed.map { $0.next != nil }, [true, false], "Only Vega has a challenge available")
+        XCTAssertEqual(claimed.map { $0.next?.kind }, [.videoShare, .quiz], "Vega's Video share and Orion's Quiz are available")
         XCTAssertEqual(store.hints.count, 100)
         XCTAssertEqual(unclaimedHints(store.hints, statuettes: statuettes).count, 98)
     }
 
     func testTheSampleStatuettesAreTheContractSamples() throws {
         let vega: ScanAnswer = try routeAnswer(sample("scan-offered-gold"), status: 200)
-        let orion: ScanAnswer = try routeAnswer(sample("scan-offered-nothing"), status: 200)
+        let orion: ScanAnswer = try routeAnswer(sample("scan-offered-silver"), status: 200)
         XCTAssertEqual(vega.statuette, .sampleVega)
         XCTAssertEqual(orion.statuette, .sampleOrion)
+        XCTAssertEqual(orion.statuette.next?.quiz?.count, 3)
+    }
+
+    /// A Video share's `video` names a file in the app; without it the challenge has nothing to play or share.
+    func testTheVideosOfVegaAndOrionAreBundled() {
+        for video in ["coca-cola-nibiru", "red-bull-nibiru"] {
+            XCTAssertNotNil(Bundle.main.url(forResource: video, withExtension: "mp4"), video)
+        }
     }
 
     func testThePreviewsCompletionAnswerIsTheContractSample() throws {

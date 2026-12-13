@@ -18,7 +18,7 @@ Brands pay for festival presence but can't measure what they get, organisers nee
 
 1. **Find**: the Map tab shows a hint area for each statuette, not the exact spot.
 2. **Tap**: the app reads the statuette's NFC tag and calls `POST /api/scan`; the statuette screen opens with its brand and challenge.
-3. **Play**: a new attendee's first (bronze) challenge is to follow the brand on Instagram and press Verify (`POST /api/complete`); silver is a two-question quiz about the brand; gold, the Video share, takes a selfie and plays a 15-second video of the attendee as the astronaut, set in the brand's world.
+3. **Play**: a new attendee's first (bronze) challenge is to follow the brand on Instagram and press Verify (`POST /api/complete`); silver is a short quiz about the brand (two questions on Vega, Coca-Cola's; three on Orion, Red Bull's); gold, the Video share, takes a selfie and plays a 15-second video of the attendee as the astronaut, set in the brand's world.
 4. **Share**: one tap hands the video to Instagram Stories.
 5. **Verify**: `POST /api/verify-share` awards the points and the tier (gold: +500), and the leaderboard moves.
 6. **Redeem**: points from any statuette buy rewards the brands offer: drinks, merch, backstage upgrades.
@@ -29,7 +29,7 @@ The dashboards listen to Firestore, so a scan on stage shows up live on the proj
 
 - **Real:** the NFC scan, anonymous Firebase sign-in, the routes writing scans, completions, points and counters to Firestore in one transaction, the live dashboards, the hand-off to Instagram Stories, the Firestore rules.
 - **Simulated:**
-  - The personalised AI video is pre-rendered and bundled with the app (`ios/StatuetteHunt/coca-cola-nibiru.mp4`). The design takes videos from an external generator API.
+  - The personalised AI video is pre-rendered and bundled with the app, one per brand (`ios/StatuetteHunt/coca-cola-nibiru.mp4` for Vega, `red-bull-nibiru.mp4` for Orion). The design takes videos from an external generator API.
   - The share check and the follow check are stubs that return true (`web/lib/share-check.ts`).
   - Redeem opens a static pass and writes nothing.
   - The dashboards run on seeded demo data (`npm run seed`).
