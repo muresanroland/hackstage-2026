@@ -106,9 +106,9 @@ struct TabsView: View {
             }
         } label: {
             VStack(spacing: 4) {
-                Text("NFC")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.huntBackground)
+                StatuetteSilhouette()
+                    .fill(Color.huntBackground)
+                    .frame(width: 26, height: 34)
                     .frame(width: 56, height: 56)
                     .background(Color.huntPink, in: Circle())
                     .overlay(Circle().stroke(Color.huntBackground, lineWidth: 4).padding(-2))
@@ -120,5 +120,23 @@ struct TabsView: View {
             .padding(.top, -24)
         }
         .accessibilityLabel("Scan a statuette")
+    }
+}
+
+/// The festival's astronaut statuette standing on its base, visor cut out. Drawn on a 24 × 32 grid, scaled to fit.
+struct StatuetteSilhouette: Shape {
+    func path(in rect: CGRect) -> Path {
+        var figure = Path()
+        figure.addEllipse(in: CGRect(x: 5, y: 0, width: 14, height: 13))                                     // helmet
+        figure.addRoundedRect(in: CGRect(x: 6, y: 11, width: 12, height: 11), cornerSize: CGSize(width: 3, height: 3)) // suit
+        figure.addRoundedRect(in: CGRect(x: 2.5, y: 12.5, width: 5, height: 9), cornerSize: CGSize(width: 2.5, height: 2.5))  // arms
+        figure.addRoundedRect(in: CGRect(x: 16.5, y: 12.5, width: 5, height: 9), cornerSize: CGSize(width: 2.5, height: 2.5))
+        figure.addRoundedRect(in: CGRect(x: 7, y: 20, width: 4.5, height: 9), cornerSize: CGSize(width: 1.5, height: 1.5))    // legs
+        figure.addRoundedRect(in: CGRect(x: 12.5, y: 20, width: 4.5, height: 9), cornerSize: CGSize(width: 1.5, height: 1.5))
+        figure.addRoundedRect(in: CGRect(x: 2, y: 28.5, width: 20, height: 3.5), cornerSize: CGSize(width: 1.5, height: 1.5)) // base
+        let visor = Path(roundedRect: CGRect(x: 8, y: 3.5, width: 8, height: 5.5), cornerRadius: 2.75)
+        let scale = min(rect.width / 24, rect.height / 32)
+        let offset = CGAffineTransform(translationX: rect.midX - 12 * scale, y: rect.midY - 16 * scale)
+        return figure.subtracting(visor).applying(CGAffineTransform(scaleX: scale, y: scale).concatenating(offset))
     }
 }
