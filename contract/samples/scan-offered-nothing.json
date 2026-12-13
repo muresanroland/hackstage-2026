@@ -7,7 +7,7 @@
     "brandName": "Coca-Cola",
     "tier": "bronze",
     "completed": [
-      { "tier": "bronze", "kind": "Photo", "title": "Photo with the astronaut", "video": null, "at": "2026-12-12T14:05:00.000Z" }
+      { "tier": "bronze", "kind": "Follow", "title": "Follow Coca-Cola on Instagram", "video": null, "at": "2026-12-12T14:05:00.000Z" }
     ],
     "next": null,
     "position": { "x": 57, "y": 33 },

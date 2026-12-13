@@ -87,17 +87,32 @@ const NICK_B = "kid,fan,girl,boy,cat,fox,wolf,owl,bee,ray,jet,pop,wave,drop,glow
 
 /** The stage statuette's video, bundled in the iOS app. */
 const VEGA_VIDEO = "coca-cola-nibiru";
+/** Coca-Cola's Instagram account, the bronze Follow on Vega and Orion. */
+const COCA_COLA_INSTAGRAM = "cocacola";
+/** Vega's silver Quiz. */
+const VEGA_QUIZ = [
+  { question: "In which year was Coca-Cola first served?", options: ["1886", "1923", "1955"], answer: 0 },
+  { question: "In which city was Coca-Cola invented?", options: ["New York", "Atlanta", "Chicago"], answer: 1 },
+];
 const LINES: Record<ChallengeKind, string> = {
+  Follow: "Follow the brand on Instagram, then come back and press Verify.",
   Photo: "Take a photo with the astronaut.",
-  Quiz: "Answer three questions about the brand.",
+  Quiz: "Answer two questions about the brand.",
   "Try-out": "Try the product at the stand and enter the code.",
   "Video share": "Take a selfie, get your video with the astronaut, and share it.",
 };
 const OTHER_KINDS: ChallengeKind[] = ["Photo", "Quiz", "Try-out"];
 
-const challenge = (kind: ChallengeKind, brandName: string, released: boolean, video: string | null = null): Challenge => ({
+/** extra: what the app needs to run it (a Video share's video, a Follow's account, a Quiz's questions); without it the app shows no Start. */
+const challenge = (
+  kind: ChallengeKind,
+  brandName: string,
+  released: boolean,
+  extra: Partial<Pick<Challenge, "video" | "instagram" | "quiz">> = {},
+): Challenge => ({
   kind,
   title: {
+    Follow: `Follow ${brandName} on Instagram`,
     Photo: "Photo with the astronaut",
     Quiz: `${brandName} quiz`,
     "Try-out": "Try it at the stand",
@@ -105,7 +120,9 @@ const challenge = (kind: ChallengeKind, brandName: string, released: boolean, vi
   }[kind],
   line: LINES[kind],
   released,
-  video,
+  video: extra.video ?? null,
+  instagram: extra.instagram ?? null,
+  quiz: extra.quiz ?? null,
 });
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -171,9 +188,17 @@ export function generateSeed(now: Date): Seed {
     hints[hintId] = spots[i].hint;
     let challenges: Record<Tier, Challenge>;
     if (i === 0)
-      challenges = { bronze: challenge("Photo", brandName, true), silver: challenge("Quiz", brandName, true), gold: challenge("Video share", brandName, true, VEGA_VIDEO) };
+      challenges = {
+        bronze: challenge("Follow", brandName, true, { instagram: COCA_COLA_INSTAGRAM }),
+        silver: challenge("Quiz", brandName, true, { quiz: VEGA_QUIZ }),
+        gold: challenge("Video share", brandName, true, { video: VEGA_VIDEO }),
+      };
     else if (i === 1)
-      challenges = { bronze: challenge("Photo", brandName, true), silver: challenge("Try-out", brandName, false), gold: challenge("Quiz", brandName, false) };
+      challenges = {
+        bronze: challenge("Follow", brandName, true, { instagram: COCA_COLA_INSTAGRAM }),
+        silver: challenge("Try-out", brandName, false),
+        gold: challenge("Quiz", brandName, false),
+      };
     else {
       const k = released.get(group) ?? 0;
       released.set(group, k + 1);

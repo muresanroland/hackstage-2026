@@ -21,7 +21,7 @@ struct TabsView: View {
     @State private var tab = HuntTab.map
     /// The statuette screen opened by the last scan.
     @State private var scanned: MyStatuette?
-    /// The statuette whose Video share challenge is running, over the whole screen.
+    /// The statuette whose challenge is running, over the whole screen.
     @State private var challenge: MyStatuette?
     @State private var alert: String?
 
@@ -48,11 +48,16 @@ struct TabsView: View {
         }
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) {}
         .fullScreenCover(item: $challenge) { statuette in
-            VideoShareChallenge(store: store, statuette: statuette) { now in
-                // Done shows the statuette screen as it now is. Leaving halfway records nothing and a new scan
-                // is needed to start again, so the statuette screen closes too.
+            // Done shows the statuette screen as it now is. Leaving halfway records nothing and a new scan
+            // is needed to start again, so the statuette screen closes too.
+            let end = { (now: MyStatuette?) in
                 scanned = now
                 challenge = nil
+            }
+            if statuette.next?.kind == .videoShare {
+                VideoShareChallenge(store: store, statuette: statuette, end: end)
+            } else {
+                FollowQuizChallenge(store: store, statuette: statuette, end: end)
             }
         }
     }

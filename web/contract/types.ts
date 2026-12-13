@@ -3,7 +3,7 @@
 // an ISO 8601 string in route JSON. Positions are in percent of the festival map image.
 
 export type Tier = "bronze" | "silver" | "gold";
-export type ChallengeKind = "Photo" | "Quiz" | "Try-out" | "Video share";
+export type ChallengeKind = "Follow" | "Photo" | "Quiz" | "Try-out" | "Video share";
 export type AgeBand = "18-24" | "25-34" | "35-44" | "45+";
 export type Network = "instagram" | "tiktok";
 export type Position = { x: number; y: number };
@@ -30,7 +30,14 @@ export type Challenge = {
   released: boolean;
   /** A file name without extension, null unless a Video share has one. */
   video: string | null;
+  /** The Instagram account to follow, without the @, null unless a Follow has one. */
+  instagram: string | null;
+  /** The questions with the index of each right option, null unless a Quiz has them. */
+  quiz: (QuizQuestion & { answer: number })[] | null;
 };
+
+/** A quiz question as the attendee sees it: without its answer. */
+export type QuizQuestion = { question: string; options: string[] };
 
 /** brands/{brandId}. Server only. */
 export type Brand = { name: string };
@@ -75,6 +82,8 @@ export type NextChallenge = {
   line: string;
   points: number;
   video: string | null;
+  instagram: string | null;
+  quiz: QuizQuestion[] | null;
 };
 
 /** leaderboard/{attendeeId}. Signed-in read; server write. */
@@ -141,10 +150,12 @@ export type ScanBody = { statuetteId: string };
 /** 200 */
 export type ScanAnswer = { statuette: MyStatuette<string>; offered: Tier | null };
 
-/** POST /api/verify-share */
+/** POST /api/verify-share: completes a Video share. */
 export type VerifyShareBody = { statuetteId: string; network: Network };
-/** 200 */
-export type VerifyShareAnswer = {
+/** POST /api/complete: completes a Follow (no answers) or a Quiz (the index of the option picked, per question). */
+export type CompleteBody = { statuetteId: string; answers?: number[] };
+/** 200, from both routes that complete a challenge. */
+export type CompletionAnswer = {
   tier: Tier;
   pointsAdded: number;
   milestoneBonus: number;
@@ -154,7 +165,7 @@ export type VerifyShareAnswer = {
   alreadyCompleted: boolean;
 };
 
-/** 401 unauthenticated, 400 bad_request (both routes); 404 unknown_statuette, 409 not_onboarded (scan); 409 nothing_to_complete (verify-share). */
+/** 401 unauthenticated, 400 bad_request (every route); 404 unknown_statuette, 409 not_onboarded (scan); 409 nothing_to_complete (verify-share, complete); 409 wrong_answers (complete). */
 export type ErrorAnswer = {
-  error: "unauthenticated" | "bad_request" | "unknown_statuette" | "not_onboarded" | "nothing_to_complete";
+  error: "unauthenticated" | "bad_request" | "unknown_statuette" | "not_onboarded" | "nothing_to_complete" | "wrong_answers";
 };

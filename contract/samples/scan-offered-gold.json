@@ -7,7 +7,7 @@
     "brandName": "Coca-Cola",
     "tier": "silver",
     "completed": [
-      { "tier": "bronze", "kind": "Photo", "title": "Photo with the astronaut", "video": null, "at": "2026-12-12T14:05:00.000Z" },
+      { "tier": "bronze", "kind": "Follow", "title": "Follow Coca-Cola on Instagram", "video": null, "at": "2026-12-12T14:05:00.000Z" },
       { "tier": "silver", "kind": "Quiz", "title": "Coca-Cola quiz", "video": null, "at": "2026-12-12T15:20:00.000Z" }
     ],
     "next": {
@@ -16,7 +16,9 @@
       "title": "Your video with the astronaut",
       "line": "Take a selfie, get your video with the astronaut, and share it.",
       "points": 500,
-      "video": "coca-cola-nibiru"
+      "video": "coca-cola-nibiru",
+      "instagram": null,
+      "quiz": null
     },
     "position": { "x": 31, "y": 65 },
     "scans": 3

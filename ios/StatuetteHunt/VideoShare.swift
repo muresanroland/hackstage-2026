@@ -60,15 +60,12 @@ final class VideoShare {
         step = .video(shared: nil)
     }
 
-    /// Posts the share, then shows the Gold screen. The leaderboard positions are extras: without them the screen leaves the row out.
+    /// Posts the share, then shows the Gold screen.
     func verify(_ store: AttendeeStore) async {
         guard case .video(let network?) = step else { return }
         step = .verifying(network)
-        let rankBefore = try? await store.fetchLeaderboard(store.attendee?.pointsEarned ?? 0).rank
         do {
-            let answer = try await store.verifyShare(statuette.statuetteId, network)
-            let rankAfter = try? await store.fetchLeaderboard(answer.pointsEarned).rank
-            step = .gold(Completion(answer: answer, tierBefore: statuette.tier, rankBefore: rankBefore, rankAfter: rankAfter))
+            step = .gold(try await store.record(statuette) { try await store.verifyShare(statuette.statuetteId, network) })
         } catch {
             step = .video(shared: network)
             alert = "Could not verify your share. Check your connection and try again."
@@ -76,9 +73,20 @@ final class VideoShare {
     }
 }
 
-/// What the Gold screen shows: the verify-share answer and what the attendee had before Verify.
+extension AttendeeStore {
+    /// Posts a completion and returns what the Gold screen shows. The leaderboard positions are extras: without them
+    /// the screen leaves the row out.
+    func record(_ statuette: MyStatuette, _ post: () async throws -> CompletionAnswer) async throws -> Completion {
+        let rankBefore = try? await fetchLeaderboard(attendee?.pointsEarned ?? 0).rank
+        let answer = try await post()
+        let rankAfter = try? await fetchLeaderboard(answer.pointsEarned).rank
+        return Completion(answer: answer, tierBefore: statuette.tier, rankBefore: rankBefore, rankAfter: rankAfter)
+    }
+}
+
+/// What the Gold screen shows: the completion answer and what the attendee had before.
 struct Completion: Equatable {
-    var answer: VerifyShareAnswer
+    var answer: CompletionAnswer
     var tierBefore: Tier?
     var rankBefore: Int?
     var rankAfter: Int?
@@ -405,14 +413,14 @@ private struct CountingText: View, Animatable {
     }
 }
 
-extension VerifyShareAnswer {
+extension CompletionAnswer {
     /// The answer in contract/samples/verify-share.json, for previews; a test checks they are the same.
-    static let sample = VerifyShareAnswer(
+    static let sample = CompletionAnswer(
         tier: .gold, pointsAdded: 500, milestoneBonus: 0, balance: 950, pointsEarned: 950,
         statuette: MyStatuette(
             statuetteId: "S001", hintId: "h7k2q9", name: "Vega", brandId: "coca-cola", brandName: "Coca-Cola", tier: .gold,
             completed: [
-                CompletedChallenge(tier: .bronze, kind: .photo, title: "Photo with the astronaut", at: Date(timeIntervalSince1970: 1_797_084_300)),
+                CompletedChallenge(tier: .bronze, kind: .follow, title: "Follow Coca-Cola on Instagram", at: Date(timeIntervalSince1970: 1_797_084_300)),
                 CompletedChallenge(tier: .silver, kind: .quiz, title: "Coca-Cola quiz", at: Date(timeIntervalSince1970: 1_797_088_800)),
                 CompletedChallenge(
                     tier: .gold, kind: .videoShare, title: "Your video with the astronaut", video: "coca-cola-nibiru",
